@@ -1,0 +1,7 @@
+/dist/
+/livraison/
+/node_modules/
+/android/signature.*
+*.log
+/essai/
+/contenu/cache/
