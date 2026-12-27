@@ -1,5 +1,5 @@
 /**
- * Rapport de calibrage (npm run mesures) : CA-08, CA-09, CA-10, variété des silhouettes et CA-15, avec des graines jamais vues par le générateur.
+ * Rapport de calibrage (npm run mesures) : CA-08, CA-09, CA-10, variété des silhouettes, CA-15 et CA-21, avec des graines jamais vues par le générateur.
  * Sort en erreur si un critère est hors tolérance. « --rapide » : 50 parties par tableau, pour un coup d'œil.
  */
 import { readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { decoder } from "../src/contenu/decoder.ts";
 import { contenu } from "../src/contenu/index.ts";
 import { commencer } from "../src/joueurs/arbre.ts";
 import { EXPERT } from "../src/joueurs/expert.ts";
-import { jouerInfini, mesurerJoueur } from "../src/joueurs/mesures.ts";
+import { jouerSansFin, mesurerJoueur } from "../src/joueurs/mesures.ts";
 import { REFERENCE } from "../src/joueurs/reference.ts";
 import { hacherTexte, melanger } from "../src/moteur/hasard.ts";
 import { moteur } from "../src/moteur/index.ts";
@@ -97,7 +97,7 @@ for (const [ga, gb] of [["c0", "c0"], ["c1", "c1"], ["c2", "c2"], ["c0", "c1"], 
 }
 
 // ── CA-15 ──
-const vagues = Array.from({ length: PARTIES_INFINI }, (_, i) => jouerInfini(moteur.creerInfini(melanger(GRAINE, i)), melanger(GRAINE, i, 1)));
+const vagues = Array.from({ length: PARTIES_INFINI }, (_, i) => jouerSansFin(moteur.creerInfini(melanger(GRAINE, i)), melanger(GRAINE, i, 1)).vagues);
 const mediane = quantile(vagues, 0.5);
 console.log(`\nCA-15  Infini, ${PARTIES_INFINI} parties : médiane ${mediane} vagues (10 % : ${quantile(vagues, 0.1)}, 90 % : ${quantile(vagues, 0.9)})  ${exiger(mediane >= 25 && mediane <= 35, `CA-15 : médiane ${mediane}`)}`);
 const pertes = Array.from({ length: 10 }, (_, i) => {
@@ -105,6 +105,12 @@ const pertes = Array.from({ length: 10 }, (_, i) => {
   return `${5 * i} : ${vivants ? Math.round((100 * perdus) / vivants) : "-"} %`;
 });
 console.log(`       parties perdues par tranche de 5 vagues, parmi celles qui y arrivent — ${pertes.join(", ")}`);
+
+// ── CA-21 ──
+const avalanches = Array.from({ length: PARTIES_INFINI }, (_, i) => jouerSansFin(moteur.creerAvalanche(melanger(GRAINE, i)), melanger(GRAINE, i, 1)));
+const survies = avalanches.map((a) => a.vagues), medianeA = quantile(survies, 0.5);
+console.log(`\nCA-21  Avalanche, ${PARTIES_INFINI} parties : médiane ${medianeA} vagues (10 % : ${quantile(survies, 0.1)}, 90 % : ${quantile(survies, 0.9)}), `
+  + `${quantile(avalanches.map((a) => a.billes), 0.5)} billes à l'arrivée  ${exiger(medianeA >= 40 && medianeA <= 55, `CA-21 : médiane ${medianeA}`)}`);
 
 console.log(ecarts.length === 0 ? "\nTous les critères sont tenus." : `\n${ecarts.length} écart(s) :\n  ${ecarts.join("\n  ")}`);
 process.exitCode = ecarts.length === 0 ? 0 : 1;

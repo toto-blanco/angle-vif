@@ -1,7 +1,7 @@
 /** Éclats de tube, étincelles, ondes et billes qui regagnent le lanceur. Réserves fixes : rien n'est créé en cours de volée. */
 import { SOL } from "../../constantes.ts";
 import type { Forme } from "../../contrat.d.ts";
-import { melanger } from "../couleurs.ts";
+import { FOND, melanger } from "../couleurs.ts";
 import type { Geometrie } from "./geometrie.ts";
 import { CONTOURS, tracerPortion } from "./neon.ts";
 import type { Pinceau } from "./neon.ts";
@@ -10,6 +10,7 @@ import type { Sprites } from "./sprites.ts";
 const NB_ECLATS = 220;
 const NB_ONDES = 14;
 const NB_RETOURS = 32;
+const NB_GAINS = 6;
 const PESANTEUR = 26;
 
 export class Effets {
@@ -39,6 +40,11 @@ export class Effets {
   private readonly rvie = new Float32Array(NB_RETOURS);
   private prochainRetour = 0;
   versRetour = 0;
+  // Gains : « +1 » qui monte de là où le bonus a été ramassé.
+  private readonly gx = new Float32Array(NB_GAINS);
+  private readonly gy = new Float32Array(NB_GAINS);
+  private readonly gvie = new Float32Array(NB_GAINS);
+  private prochainGain = 0;
   private actifs = false;
 
   private indice(couleur: string): number {
@@ -52,6 +58,7 @@ export class Effets {
     this.evie.fill(0);
     this.ovie.fill(0);
     this.rvie.fill(0);
+    this.gvie.fill(0);
     this.actifs = false;
   }
 
@@ -99,6 +106,21 @@ export class Effets {
     }
   }
 
+  /** Bonus ramassé en (colonne x, rangée y) : son losange éclate et le gain s'élève. */
+  gagner(x: number, y: number, couleur: string, eclats: boolean): void {
+    const i = this.prochainGain;
+    this.prochainGain = (i + 1) % NB_GAINS;
+    this.gx[i] = x + 0.5; this.gy[i] = y + 0.5; this.gvie[i] = 1;
+    this.actifs = true;
+    if (!eclats) return;
+    const ton = this.indice(couleur);
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) * (Math.PI / 4);
+      const [ux, uy] = [Math.cos(a), Math.sin(a)];
+      this.eclat(x + 0.5 + ux * 0.25, y + 0.5 + uy * 0.25, ux * 4.5, uy * 4.5, a, 0, 0.16, 0.26, ton);
+    }
+  }
+
   retour(x: number, vers: number): void {
     const i = this.prochainRetour;
     this.prochainRetour = (i + 1) % NB_RETOURS;
@@ -123,6 +145,7 @@ export class Effets {
     }
     for (let i = 0; i < NB_ONDES; i++) if (this.ovie[i]! > 0) { this.ovie[i]! -= dt * 4.2; actifs = true; }
     for (let i = 0; i < NB_RETOURS; i++) if (this.rvie[i]! > 0) { this.rvie[i]! -= dt * 6.5; actifs = true; }
+    for (let i = 0; i < NB_GAINS; i++) if (this.gvie[i]! > 0) { this.gvie[i]! -= dt * 1.5; actifs = true; }
     this.actifs = actifs;
     return actifs;
   }
@@ -174,6 +197,21 @@ export class Effets {
       const x = this.rde[i]! + (this.versRetour - this.rde[i]!) * u * u * (3 - 2 * u);
       ctx.globalAlpha = 0.35 + 0.65 * vie;
       ctx.drawImage(image, g.gauche + x * c - s.cote / 2, g.haut + SOL * c - s.cote / 2, s.cote, s.cote);
+    }
+    ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    ctx.font = `700 ${Math.round(c * 0.42)}px 'Vif Texte', sans-serif`;
+    for (let i = 0; i < NB_GAINS; i++) {
+      const vie = this.gvie[i]!;
+      if (vie <= 0) continue;
+      const x = g.gauche + this.gx[i]! * c;
+      const y = g.haut + (this.gy[i]! + 0.14 - 0.75 * (1 - vie * vie)) * c;
+      ctx.globalAlpha = Math.min(1, vie * 2.2);
+      ctx.lineWidth = c * 0.1;
+      ctx.strokeStyle = FOND;
+      ctx.strokeText("+1", x, y);
+      ctx.fillStyle = accent;
+      ctx.fillText("+1", x, y);
     }
     ctx.globalAlpha = 1;
   }

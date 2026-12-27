@@ -7,7 +7,7 @@ import { accentDe } from "../couleurs.ts";
 import { h } from "../dom.ts";
 import { accorderBoutonSon, boutonSon } from "../ecrans/communs.ts";
 import { ICONES } from "../icones.ts";
-import { lacher } from "../partie/session.ts";
+import { estSansFin, lacher } from "../partie/session.ts";
 import { mondeDe, plusieursCrans, reperes } from "../partie/progression.ts";
 import type { Habillage } from "../rendu/fond.ts";
 import { calculerGeometrie, versPlateau } from "../rendu/geometrie.ts";
@@ -170,7 +170,7 @@ export class Jeu {
   // ───────────── Affichage ─────────────
 
   private nomPartie(): string {
-    if (this.mode === "infini") return "Infini";
+    if (estSansFin(this.mode)) return this.mode === "infini" ? "Infini" : "Avalanche";
     return this.mode === "defi" ? "Défi du jour" : nomTableau(this.etat!.tableau!);
   }
 
@@ -188,7 +188,7 @@ export class Jeu {
   }
 
   private redimensionner(): void {
-    const g = calculerGeometrie(this.racine.clientWidth, this.racine.clientHeight, this.mode === "infini");
+    const g = calculerGeometrie(this.racine.clientWidth, this.racine.clientHeight, estSansFin(this.mode));
     this.scene.dimensionner(g);
     const hautEntete = g.haut - g.rangeesHautes * g.cellule;
     this.entete.style.height = `${hautEntete}px`;
@@ -216,9 +216,12 @@ export class Jeu {
   private majEntete(etat: EtatPartie): void {
     const tirs = etat.tirsRestants;
     this.titre.textContent = this.nomPartie();
-    const record = this.app.sauvegarde.infini.record;
-    this.precision.textContent = this.mode === "infini" && record > 0 ? `Record${NB}${record}`
-      : [this.cranJoue(), accorder(etat.billes, "bille")].filter(Boolean).join(", ");
+    const record = estSansFin(this.mode) ? this.app.sauvegarde[this.mode].record : 0;
+    const billes = accorder(etat.billes, "bille");
+    // Écran étroit et nombres à trois chiffres : les billes comptent plus que le record, relu à la fin.
+    const serre = this.racine.clientWidth < 380 && etat.billes >= 100;
+    this.precision.textContent = record === 0 || (this.mode === "avalanche" && serre) ? [this.cranJoue(), billes].filter(Boolean).join(", ")
+      : this.mode === "infini" ? `Record${NB}${record}` : `${billes}, record${NB}${record}`;
     if (tirs === null) {
       this.nombre.textContent = String(etat.infini?.vague ?? 0);
       this.mot.textContent = (etat.infini?.vague ?? 0) > 1 ? "vagues" : "vague";
@@ -236,6 +239,7 @@ export class Jeu {
 
   /** Une aide au tout premier tir, puis plus rien. */
   private consigneRepos(etat: EtatPartie): string {
+    if (this.mode === "avalanche") return this.app.sauvegarde.avalanche.parties === 0 ? CONSIGNE_AVALANCHE : "";
     return this.app.sauvegarde.premiersEssais.length === 0 && this.mode === "campagne" && etat.tirsJoues === 0 ? CONSIGNE_DEBUT : "";
   }
 
@@ -313,7 +317,7 @@ export class Jeu {
     this.finTour = performance.now();
     if (etat.issue.etat === "en-cours") {
       this.afficher(etat, false, tour.volee.angle);
-      if (this.mode === "infini") this.presenterNouveautes();
+      if (estSansFin(this.mode)) this.presenterNouveautes();
       return;
     }
     this.afficher(etat, false);
@@ -326,6 +330,10 @@ export class Jeu {
       sons.contact(e, e.piece === null ? null : typeSonore(this.types.get(e.piece)));
       if (e.cible === "brique" && e.pv === 0) vibrations.casse();
     } else if (e.type === "portail") sons.portail();
+    else if (e.type === "bonus") {
+      sons.bonus();
+      vibrations.casse();
+    }
   }
 
   // ───────────── Fin ─────────────
@@ -400,21 +408,22 @@ export class Jeu {
   }
 
   private recommencer(): void {
-    if (this.mode === "infini") this.app.jouerInfini(true);
+    if (estSansFin(this.mode)) this.app.jouerSansFin(this.mode, true);
     else if (this.etat?.tableau) this.app.jouerTableau(this.etat.tableau, true);
   }
 }
 
 const CONSIGNE_DEBUT = "Glisse, vise, relâche";
+const CONSIGNE_AVALANCHE = "Chaque +1 touché donne une bille de plus";
 
 function typeSonore(type: Piece["type"] | undefined): "simple" | "blindee" | "soigneuse" | "marcheuse" | "mur" | null {
-  return type === undefined || type === "portail" ? null : type;
+  return type === undefined || type === "portail" || type === "bonus" ? null : type;
 }
 
 /** Pièces nouvelles présentes, dans l'ordre des mondes. */
 export function nouveautesDe(pieces: readonly Piece[]): readonly Nouveaute[] {
   const liste: Nouveaute[] = [];
-  if (pieces.some((p) => p.type !== "portail" && p.forme !== "carre")) liste.push("triangle");
+  if (pieces.some((p) => p.type !== "portail" && p.type !== "bonus" && p.forme !== "carre")) liste.push("triangle");
   for (const type of ["mur", "portail", "blindee", "soigneuse", "marcheuse"] as const) if (pieces.some((p) => p.type === type)) liste.push(type);
   return liste;
 }

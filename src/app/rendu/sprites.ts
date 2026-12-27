@@ -11,12 +11,14 @@ export const DEBORD = 0.38;
 const PAS = 16;
 /** Au-delà, on repart de zéro au tableau suivant : une image pèse environ 280 Ko. */
 const IMAGES_MAX = 150;
+/** Même règle en pleine partie sans fin, où les nombres défilent : surtout de petites images de 40 Ko. */
+const IMAGES_MAX_PARTIE = 700;
 const FORMES: readonly Forme[] = ["carre", "hg", "hd", "bd", "bg"];
 export type TypeBrique = "simple" | "blindee" | "soigneuse" | "marcheuse";
 const BRIQUES: readonly TypeBrique[] = ["simple", "blindee", "soigneuse", "marcheuse"];
 
 /** Familles de clés numériques : aucune chaîne créée pendant une volée. */
-const FAMILLE = { frappe: 10_000, mur: 11_000, portail: 12_000, nombre: 100_000 } as const;
+const FAMILLE = { frappe: 10_000, mur: 11_000, portail: 12_000, bonus: 13_000, nombre: 100_000 } as const;
 const POLICE = "'Vif Texte', sans-serif";
 
 export class Sprites {
@@ -37,8 +39,8 @@ export class Sprites {
   }
 
   /** Entre deux tableaux : rend la mémoire si trop d'images se sont accumulées. */
-  alleger(): void {
-    if (this.cache.size > IMAGES_MAX) this.cache.clear();
+  alleger(enPartie = false): void {
+    if (this.cache.size > (enPartie ? IMAGES_MAX_PARTIE : IMAGES_MAX)) this.cache.clear();
   }
 
   /**
@@ -88,6 +90,10 @@ export class Sprites {
   portail(paire: 0 | 1): HTMLCanvasElement {
     const cle = FAMILLE.portail + paire;
     return this.cache.get(cle) ?? this.creer(cle, (ctx) => dessinerPortail(ctx, paire, this.cellule));
+  }
+
+  bonus(): HTMLCanvasElement {
+    return this.cache.get(FAMILLE.bonus) ?? this.creer(FAMILLE.bonus, (ctx) => dessinerBonus(ctx, this.cellule));
   }
 
   /** Nombre de PV cerné de sombre ; corps en fraction de case. */
@@ -220,4 +226,20 @@ export function dessinerPortail(ctx: Pinceau, paire: 0 | 1, c: number): void {
   ctx.lineWidth = c * 0.035;
   ctx.strokeStyle = "#EDE7FF";
   ctx.stroke();
+}
+
+/** Losange clair marqué « +1 » : ni la forme ni la couleur d'une brique. Ses pointes disent où la bille doit passer. */
+export function dessinerBonus(ctx: Pinceau, c: number): void {
+  const [m, r] = [c / 2, c * 0.38];
+  const chemin = (): void => { ctx.moveTo(m, m - r); ctx.lineTo(m + r, m); ctx.lineTo(m, m + r); ctx.lineTo(m - r, m); ctx.closePath(); };
+  ctx.beginPath();
+  chemin();
+  ctx.fillStyle = melanger(FOND, COULEUR_PIECE.bonus, 0.12);
+  ctx.fill();
+  allumer(ctx, chemin, COULEUR_PIECE.bonus, c * 0.05);
+  const taille = c * 0.315;
+  ctx.font = `700 ${taille.toFixed(1)}px ${POLICE}`;
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("+1", m - c * 0.012, m + taille * 0.345);
 }

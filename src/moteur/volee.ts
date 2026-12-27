@@ -4,17 +4,16 @@
  * Un seul code avec trace (l'application) ou sans (les joueurs simulés), sur des tableaux réutilisés.
  */
 import {
-  COLONNES, CONTACTS_SANS_DEGAT_MAX, DUREE_MAX, ESPACEMENT, RANGEES, RAYON, RAYON_PORTAIL, SOL,
+  BILLES_MAX, COLONNES, CONTACTS_SANS_DEGAT_MAX, DUREE_MAX, ESPACEMENT, RANGEES, RAYON, RAYON_BONUS, RAYON_PORTAIL, SOL,
 } from "../constantes.ts";
 import type { CibleContact, Evenement } from "../contrat.d.ts";
-import { BLINDEE, MUR, NB_CASES, PORTAIL, SIMPLE, VIDE, type Plateau } from "./plateau.ts";
+import { BLINDEE, BONUS, MUR, NB_CASES, PORTAIL, SIMPLE, VIDE, type Plateau } from "./plateau.ts";
 
 const EPS = 1e-9;
 const X_MIN = RAYON, X_MAX = COLONNES - RAYON, PLAFOND = RAYON;
 /** Côté de la zone interdite au centre d'une bille autour d'une case. */
 const COTE_ZONE = 1 + 2 * RAYON;
 const CLE_FIN = Math.round(DUREE_MAX * 1e9);
-const BILLES_MAX = 64;
 
 // Hypoténuse, par numéro de forme : la zone vérifie MX·(x − X) + MY·(y − Y) ≤ LIMITE.
 const MX = [0, 1, -1, -1, 1];
@@ -26,18 +25,18 @@ const HAUT = 1, DROITE = 2, BAS = 4, GAUCHE = 8, HYPOTENUSE = 16;
 const estUneSeuleFace = (faces: number): boolean => (faces & (faces - 1)) === 0;
 
 // Nature du prochain contact d'un nœud.
-const INCONNU = 0, PIECE = 1, BORD = 2, PASSAGE = 3, AU_SOL = 4;
+const INCONNU = 0, PIECE = 1, BORD = 2, PASSAGE = 3, AU_SOL = 4, RAMASSAGE = 5;
 
 // ── Nœuds : position, direction, distance depuis le tir, puis prochain contact mémorisé ──
 let capacite = 4096;
 let nX = new Float64Array(capacite), nY = new Float64Array(capacite);
 let nDx = new Float64Array(capacite), nDy = new Float64Array(capacite);
 let nDistance = new Float64Array(capacite);
-/** Disque à ignorer en sortant d'un portail (−1 : aucun). */
+/** Disque à ignorer : portail dont la bille sort, ou bonus qu'elle traverse (−1 : aucun). */
 let nIgnore = new Int32Array(capacite);
 let cType = new Uint8Array(capacite);
 let cS = new Float64Array(capacite);
-/** Case touchée, ou portail d'entrée. */
+/** Case touchée, portail d'entrée ou bonus. */
 let cCase = new Int32Array(capacite);
 let cBlinde = new Uint8Array(capacite);
 /** −1 si une seule pièce est concernée ; sinon, nombre de briques cassées au moment du calcul. */
@@ -115,7 +114,7 @@ function chercher(p: Plateau, n: number): void {
   mieux = sBordX < sBordY ? sBordX : sBordY;
 
   // Rangées, dans le sens du mouvement.
-  let portail = -1;
+  let disque = -1;
   let sens: number, r: number, derniere: number;
   if (dy < 0) {
     sens = -1;
@@ -151,18 +150,19 @@ function chercher(p: Plateau, n: number): void {
       if ((m & (1 << c)) === 0) continue;
       const k = r * COLONNES + c, code = p.code[k]!;
 
-      if ((code & 7) === PORTAIL) {
+      if ((code & 7) === PORTAIL || (code & 7) === BONUS) {
         if (k === ignore) continue;
+        const rayon = (code & 7) === PORTAIL ? RAYON_PORTAIL : RAYON_BONUS;
         const ex = c + 0.5 - x, ey = r + 0.5 - y;
         const b = ex * dx + ey * dy;
         if (b <= 0) continue;
         const a = dx * dx + dy * dy;
-        const discriminant = b * b - a * (ex * ex + ey * ey - RAYON_PORTAIL * RAYON_PORTAIL);
+        const discriminant = b * b - a * (ex * ex + ey * ey - rayon * rayon);
         if (discriminant <= EPS) continue;
         const s = (b - Math.sqrt(discriminant)) / a;
         if (s >= -EPS && s < mieux) {
           mieux = s < 0 ? 0 : s;
-          portail = k;
+          disque = k;
           nb = 0;
         }
         continue;
@@ -200,7 +200,7 @@ function chercher(p: Plateau, n: number): void {
       if (entree < 0) entree = 0;
       if (entree > mieux + EPS) continue;
       if (entree < mieux - EPS) nb = 0;
-      if (entree < mieux) { mieux = entree; portail = -1; }
+      if (entree < mieux) { mieux = entree; disque = -1; }
       eS[nb] = entree; eCase[nb] = k; eFaces[nb] = faces; nb++;
     }
   }
@@ -210,13 +210,21 @@ function chercher(p: Plateau, n: number): void {
   const distance = nDistance[n]! + mieux;
   let px = x + mieux * dx, py = y + mieux * dy;
 
-  if (portail >= 0) {
-    const sortie = jumeau[portail]!;
-    const colonne = portail % COLONNES, colonneSortie = sortie % COLONNES;
+  if (disque >= 0 && (p.code[disque]! & 7) === BONUS) {
+    // Le trajet continue tout droit : ce nœud reste valable pour les billes suivantes, une fois le bonus parti.
+    cType[n] = RAMASSAGE;
+    cCase[n] = disque;
+    const enfant = creerNoeud(px, py, dx, dy, distance, disque);
+    cEnfant[n] = enfant;
+    return;
+  }
+  if (disque >= 0) {
+    const sortie = jumeau[disque]!;
+    const colonne = disque % COLONNES, colonneSortie = sortie % COLONNES;
     cType[n] = PASSAGE;
-    cCase[n] = portail;
+    cCase[n] = disque;
     px += colonneSortie - colonne;
-    py += (sortie - colonneSortie - portail + colonne) / COLONNES;
+    py += (sortie - colonneSortie - disque + colonne) / COLONNES;
     const enfant = creerNoeud(px, py, dx, dy, distance, sortie);
     cEnfant[n] = enfant;
     return;
@@ -346,6 +354,8 @@ function faceTouchee(faces: number, dx: number, dy: number, blindage: number): n
 export interface BilanVolee {
   degats: number;
   coupsSurBlindage: number;
+  /** Bonus ramassés. */
+  bonus: number;
   /** Prochain point de tir. */
   tirX: number;
   duree: number;
@@ -357,7 +367,7 @@ export interface BilanVolee {
 
 /** Résultat de la dernière volée simulée. Objet réutilisé : lire avant la volée suivante. */
 export const bilan: BilanVolee = {
-  degats: 0, coupsSurBlindage: 0, tirX: 0, duree: 0, piegees: 0, briques: 0, victoire: false,
+  degats: 0, coupsSurBlindage: 0, bonus: 0, tirX: 0, duree: 0, piegees: 0, briques: 0, victoire: false,
 };
 
 export interface Trace {
@@ -375,15 +385,18 @@ const chuteT = new Float64Array(BILLES_MAX);
 
 /**
  * Joue une volée sur p, qui est modifié : PV retirés, briques cassées effacées. Résultat dans « bilan ».
- * sansFin = mode infini : casser la dernière brique n'arrête pas la volée.
+ * sansFin = infini et avalanche : casser la dernière brique n'arrête pas la volée.
+ * contactsVoulus : s'arrête dès que la première bille a fait autant de rebonds (aperçu) ; le bilan est alors sans valeur.
  */
 export function simulerVolee(
   p: Plateau, tirX: number, dx: number, dy: number, billes: number, sansFin: boolean, trace: Trace | null,
+  contactsVoulus = Infinity,
 ): void {
+  if (billes > BILLES_MAX) throw new Error(`Trop de billes : ${billes}`);
   preparer(p);
   let briques = 0;
   for (let k = 0; k < NB_CASES; k++) if ((p.code[k]! & 7) >= SIMPLE) briques++;
-  let degats = 0, coupsSurBlindage = 0, piegees = 0, duree = 0, prochainTir = tirX;
+  let degats = 0, coupsSurBlindage = 0, bonus = 0, contactsPremiere = 0, piegees = 0, duree = 0, prochainTir = tirX;
   let auSol = false, victoire = false, echeancePassee = false;
 
   const racine = creerNoeud(tirX, SOL, dx, dy, 0, -1);
@@ -446,6 +459,21 @@ export function simulerVolee(
     const t = b * ESPACEMENT + nDistance[enfant]!;
     if (type === AU_SOL) { atterrir(b, t, nX[enfant]!); continue; }
 
+    if (type === RAMASSAGE) {
+      const k = cCase[n]!;
+      if (p.code[k] !== VIDE) {
+        bonus++;
+        if (trace) trace.evenements.push({ type: "bonus", t, bille: b, piece: p.id[k]!, x: nX[enfant]!, y: nY[enfant]! });
+        p.code[k] = VIDE; p.id[k] = 0;
+        const colonne = k % COLONNES;
+        masque[(k - colonne) / COLONNES]! &= ~(1 << colonne);
+      }
+      noeud[b] = enfant;
+      if (cType[enfant] === INCONNU) chercher(p, enfant);
+      cle[b] = Math.round((b * ESPACEMENT + nDistance[enfant]! + cS[enfant]!) * 1e9);
+      continue;
+    }
+
     let blesse = false;
     if (type === PASSAGE) {
       if (trace) {
@@ -487,6 +515,7 @@ export function simulerVolee(
         if (trace) finirEnVol(trace, billes, b, t);
         break;
       }
+      if (b === 0 && ++contactsPremiere >= contactsVoulus) break;
     }
 
     noeud[b] = enfant;
@@ -501,6 +530,7 @@ export function simulerVolee(
 
   bilan.degats = degats;
   bilan.coupsSurBlindage = coupsSurBlindage;
+  bilan.bonus = bonus;
   bilan.tirX = prochainTir;
   bilan.duree = duree;
   bilan.piegees = piegees;

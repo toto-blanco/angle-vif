@@ -28,12 +28,13 @@ export interface PieceVue {
 }
 
 export function vueDe(p: Piece): PieceVue {
-  const brique = p.type !== "mur" && p.type !== "portail";
+  const brique = p.type !== "mur" && p.type !== "portail" && p.type !== "bonus";
+  const forme = p.type === "portail" || p.type === "bonus" ? "carre" : p.forme;
   return {
-    id: p.id, type: p.type, forme: p.type === "portail" ? "carre" : p.forme, paire: p.type === "portail" ? p.paire : 0,
+    id: p.id, type: p.type, forme, paire: p.type === "portail" ? p.paire : 0,
     pvMax: brique ? p.pvMax : 0, pv: brique ? p.pv : 0, x: p.colonne, y: p.rangee,
     quart: p.type === "blindee" ? p.face : p.type === "marcheuse" ? p.cap : 0,
-    corps: p.type !== "portail" && p.forme !== "carre" ? 0.285 : p.type === "soigneuse" || p.type === "marcheuse" ? 0.37 : 0.42,
+    corps: forme !== "carre" ? 0.285 : p.type === "soigneuse" || p.type === "marcheuse" ? 0.37 : 0.42,
     cassee: false, eclair: 0, intensite: 1,
   };
 }
@@ -53,6 +54,9 @@ export function dessinerPiece(ctx: Pinceau, s: Sprites, p: PieceVue, px: number,
   } else if (p.type === "portail") {
     ctx.globalAlpha = alpha * (0.25 + 0.75 * p.intensite);
     ctx.drawImage(s.portail(p.paire), sx, sy, s.cote, s.cote);
+  } else if (p.type === "bonus") {
+    ctx.globalAlpha = alpha * (0.25 + 0.75 * p.intensite);
+    ctx.drawImage(s.bonus(), sx, sy, s.cote, s.cote);
   } else {
     if (p.intensite < 1) ctx.drawImage(s.brique(p.type, p.forme, 0), sx, sy, s.cote, s.cote);
     ctx.globalAlpha = alpha * p.intensite;
@@ -74,7 +78,7 @@ export function dessinerPiece(ctx: Pinceau, s: Sprites, p: PieceVue, px: number,
 }
 
 function ecrirePv(ctx: Pinceau, s: Sprites, p: PieceVue, px: number, py: number): void {
-  if (p.type === "mur" || p.type === "portail") return;
+  if (p.type === "mur" || p.type === "portail" || p.type === "bonus") return;
   const c = s.cellule;
   const centre = CENTRE_NOMBRE[p.forme];
   const attribut = p.type === "soigneuse" || p.type === "marcheuse";

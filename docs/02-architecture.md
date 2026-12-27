@@ -143,6 +143,8 @@ Cible d'un tableau = cible du monde + (−8, −6, −4, −2, 0, 0, 2, 4, 6, 8)
 
 **Budget.** Mesuré : 0,9 à 2,3 s par tableau, deux processus en parallèle, sans sélection d'intérêt †. Estimé avec : 4 à 6 s, soit **12 à 18 minutes pour les 360 tableaux**. Aucune réduction nécessaire. Par sécurité, le générateur écrit au fil de l'eau dans `contenu/cache/`, sait reprendre, et suit cet ordre : campagne, 90 défis, cran 1, cran 2, 90 autres défis. À 38 minutes, il s'arrête et liste les manques.
 
+**Avalanche** (version 1.2). Même code que l'infini, avec une autre règle dans `infini.ts` : bonus, PV, nouveautés. Le bonus est un disque que la recherche de contacts traite comme un portail sans saut : le nœud « ramassage » continue tout droit et reste partagé par les billes suivantes. `billes` fait partie de l'état et grandit. L'aperçu arrête la simulation au contact demandé : son coût ne suit pas le nombre de billes.
+
 **Infini.** Rangée = fonction pure de (graine, vague), aucun tirage conservé. Identifiant d'une pièce = 1 + colonne + 7 × numéro d'entrée de sa rangée. PV moyens = a + b·vague ; régler b jusqu'à une médiane de 25 à 35 vagues.
 
 ## 6. Interface et sauvegarde (B)

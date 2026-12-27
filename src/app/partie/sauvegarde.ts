@@ -16,7 +16,8 @@ export function sauvegardeNeuve(signature: string, effets = true): Sauvegarde {
     resultats: {}, premiersEssais: [], nouveautesVues: [],
     defi: { courant: null, utilises: [], historique: {} },
     infini: { record: 0, parties: 0 },
-    parties: { campagne: null, defi: null, infini: null },
+    avalanche: { record: 0, parties: 0 },
+    parties: { campagne: null, defi: null, infini: null, avalanche: null },
   };
 }
 
@@ -61,7 +62,8 @@ const estCampagne = (id: string): boolean => entre(reperes(id as IdTableau)?.num
 /** Reprend champ par champ : une partie abîmée est perdue, pas la progression. */
 function completer(b: Objet, signature: string, connu: (id: string) => boolean): Sauvegarde {
   const neuve = sauvegardeNeuve(signature);
-  const [reglages, defi, infini, parties] = [objet(b["reglages"]), objet(b["defi"]), objet(b["infini"]), objet(b["parties"])];
+  const [reglages, defi, parties] = [objet(b["reglages"]), objet(b["defi"]), objet(b["parties"])];
+  const [infini, avalanche] = [objet(b["infini"]), objet(b["avalanche"])];
   const courant = objet(defi["courant"]);
   const resultats: Partial<Record<IdTableau, ResultatTableau>> = {};
   for (const [id, v] of Object.entries(objet(b["resultats"]))) {
@@ -88,10 +90,12 @@ function completer(b: Objet, signature: string, connu: (id: string) => boolean):
     nouveautesVues: textes(b["nouveautesVues"], (n) => NOUVEAUTES.some((connue) => connue === n)),
     defi: { courant: defiCourant, utilises: textes(defi["utilises"], (id) => id.startsWith("d.")), historique },
     infini: { record: entier(infini["record"]), parties: entier(infini["parties"]) },
+    avalanche: { record: entier(avalanche["record"]), parties: entier(avalanche["parties"]) },
     parties: {
       campagne: controlerPartie(parties["campagne"], "campagne", connu),
       defi: controlerPartie(parties["defi"], "defi", (id) => id === defiCourant?.tableau),
       infini: controlerPartie(parties["infini"], "infini", connu),
+      avalanche: controlerPartie(parties["avalanche"], "avalanche", connu),
     },
   };
 }

@@ -1,3 +1,4 @@
+import type { ModeSansFin } from "../../contrat.d.ts";
 import type { Application } from "../application.ts";
 import { ACCENT_MONDE, COULEUR_PIECE } from "../couleurs.ts";
 import { bouton, h } from "../dom.ts";
@@ -32,8 +33,11 @@ export function ecranAccueil(app: Application): HTMLElement {
   }, 0);
   const plusieurs = plusieursCrans(s.resultats);
 
-  const infini = s.parties.infini?.etat;
-  const vague = infini && infini.issue.etat === "en-cours" && infini.tirsJoues > 0 ? infini.infini?.vague ?? 0 : null;
+  const sansFin = (mode: ModeSansFin): string => {
+    const etat = s.parties[mode]?.etat;
+    if (etat?.infini && etat.issue.etat === "en-cours" && etat.tirsJoues > 0) return `Vague${NB}${etat.infini.vague} en cours`;
+    return s[mode].record > 0 ? `Record${NB}${s[mode].record}` : "";
+  };
   const defiDuJour = s.defi.courant && !defiARenouveler(s, app.aujourdhui()) ? etatDefi(s) : "a-jouer";
 
   const amorcage = allumee ? "" : " amorcage";
@@ -44,7 +48,8 @@ export function ecranAccueil(app: Application): HTMLElement {
     h("nav", { classe: "menu" },
       bouton("Continuer", () => app.continuer(id), "plein", tirs === null ? nomComplet(id, plusieurs) : `${nomComplet(id, plusieurs)}, ${accorder(tirs, "tir")}`),
       entree("campagne", "Campagne", plusieurs ? `${NOM_CRAN[cran]}, ${gagnes} sur${NB}60` : `${gagnes} sur${NB}60`, () => app.aller("campagne")),
-      entree("infini", "Infini", vague !== null ? `Vague${NB}${vague} en cours` : s.infini.record > 0 ? `Record${NB}${s.infini.record}` : "", () => app.jouerInfini(false)),
+      entree("infini", "Infini", sansFin("infini"), () => app.jouerSansFin("infini", false)),
+      entree("avalanche", "Avalanche", sansFin("avalanche"), () => app.jouerSansFin("avalanche", false)),
       entree("defi", "Défi du jour", { "a-jouer": "À jouer", "en-cours": "En cours", reussi: "Réussi", rate: "Raté" }[defiDuJour], () => app.aller("defi")),
       h("div", { classe: "menu-bas" },
         h("button", { clic: () => app.aller("statistiques"), svg: ICONES.statistiques }, "Statistiques"),
@@ -54,7 +59,7 @@ export function ecranAccueil(app: Application): HTMLElement {
   );
 }
 
-function entree(icone: "campagne" | "infini" | "defi", titre: string, detail: string, clic: () => void): HTMLElement {
+function entree(icone: "campagne" | "infini" | "avalanche" | "defi", titre: string, detail: string, clic: () => void): HTMLElement {
   return h("button", { classe: "entree", clic, svg: ICONES[icone] },
     h("span", { classe: "titre-entree", texte: titre }), h("span", { classe: "detail", texte: detail }));
 }

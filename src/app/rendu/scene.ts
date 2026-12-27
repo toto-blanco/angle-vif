@@ -129,10 +129,8 @@ export class Scene {
     this.trajetsFin = [];
     this.onde = -1;
     this.allumage = options.allumer && this.effetsActifs ? 0 : 1;
-    if (options.allumer) {
-      this.effets.vider();
-      this.sprites.alleger();
-    }
+    if (options.allumer) this.effets.vider();
+    this.sprites.alleger(!options.allumer);
     this.calques.alerter(etat.issue.etat === "en-cours" && (coup?.surLigne.length ?? 0) > 0);
     this.toutRedessiner();
     if (etat.issue.etat === "en-cours") this.preparer();
@@ -404,6 +402,13 @@ export class Scene {
       if (this.effetsActifs && e.cible !== "bord") {
         const ton = e.cible === "mur" ? "#9AA6C8" : e.cible === "blindage" ? COULEUR_PIECE.blindee : COULEUR_PIECE[vue?.type ?? "simple"];
         this.effets.etincelle(e.x, e.y, e.dx, e.dy, ton);
+      }
+    } else if (e.type === "bonus") {
+      const vue = this.parId.get(e.piece);
+      if (vue) {
+        vue.cassee = true;
+        this.effets.gagner(vue.x, vue.y, COULEUR_PIECE.bonus, this.effetsActifs);
+        this.piecesSales = this.lumiereSale = true;
       }
     } else if (e.type === "sol") {
       if (e.premiere) this.premiereAuSol = e.x;

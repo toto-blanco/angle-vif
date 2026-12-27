@@ -384,7 +384,7 @@ for (const [nom, abimer] of degats) {
         await page.waitForSelector(".ecran .barre", { timeout: 3000 });
         await page.evaluate(() => { window.surRetour!(); });
       }
-      for (const [entree, mode] of [["Infini", "infini"], ["Continuer", "campagne"]] as const) {
+      for (const [entree, mode] of [["Infini", "infini"], ["Avalanche", "avalanche"], ["Continuer", "campagne"]] as const) {
         await page.click(bouton(entree));
         await page.waitForFunction(PRET, undefined, { timeout: 3000 });
         await tirer(page, FAIRPHONE, mode, 200);

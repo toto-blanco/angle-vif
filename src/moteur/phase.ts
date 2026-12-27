@@ -35,7 +35,7 @@ const marcheuses = new Int32Array(NB_CASES);
 const soins = new Int32Array(NB_CASES);
 
 /**
- * Applique la phase à p. entree : en infini, plateau dont la rangée 0 porte la rangée qui arrive ; null sinon.
+ * Applique la phase à p. entree : sans fin, plateau dont la rangée 0 porte la rangée qui arrive ; null sinon.
  */
 export function appliquerPhase(p: Plateau, entree: Plateau | null, journal: JournalPhase | null): void {
   let nbS = 0, nbB = 0, nbM = 0;
@@ -98,7 +98,7 @@ export function appliquerPhase(p: Plateau, entree: Plateau | null, journal: Jour
     journal?.demiTours.push({ piece: p.id[k]!, vers });
   }
 
-  // 4. Infini : murs et portails s'effacent en arrivant sur la ligne, tout descend, une rangée entre.
+  // 4. Infini et avalanche : murs, portails et bonus s'effacent en arrivant sur la ligne, tout descend, une rangée entre.
   if (entree) {
     for (let k = (RANGEE_LIGNE - 1) * COLONNES; k < NB_CASES; k++) {
       const type = typeDe(p.code[k]!);

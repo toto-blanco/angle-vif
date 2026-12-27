@@ -12,7 +12,8 @@ export function ecranStatistiques(app: Application): HTMLElement {
   const essais = premiersTermines(app.sauvegarde);
   const derniers = essais.slice(-DERNIERS);
   const m = mesurer(derniers);
-  const { defi, infini } = app.sauvegarde;
+  const { defi, infini, avalanche } = app.sauvegarde;
+  const sansFin = (m: typeof infini): string => (m.record > 0 ? `record ${m.record}, ${accorder(m.parties, "partie")}` : "pas encore joué");
   const defis = Object.values(defi.historique);
 
   return h("div", { classe: "ecran statistiques" },
@@ -46,7 +47,8 @@ export function ecranStatistiques(app: Application): HTMLElement {
       })),
       h("p", { classe: "legende" }, h("em"), "cible du monde"))),
     h("section", { classe: "bloc autres" },
-      h("p", {}, "Infini", h("b", { texte: infini.record > 0 ? `record ${infini.record}, ${accorder(infini.parties, "partie")}` : "pas encore joué" })),
+      h("p", {}, "Infini", h("b", { texte: sansFin(infini) })),
+      h("p", {}, "Avalanche", h("b", { texte: sansFin(avalanche) })),
       h("p", {}, "Défis", h("b", { texte: defis.length > 0 ? `${accorder(defis.filter((d) => d === "reussi").length, "réussi")} sur${NB}${defis.length}` : "pas encore joué" }))),
   );
 }

@@ -5,6 +5,7 @@ import { bouton, h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
 import { lettrage } from "../lettrage.ts";
 import { cranOuvert, estEpreuve, plusieursCrans, reperes, tableauApres } from "../partie/progression.ts";
+import { estSansFin } from "../partie/session.ts";
 import { accorder, FINE, NB, NOM_MONDE, nomComplet, texteCause, texteCompteurs } from "../textes.ts";
 
 /** Actions que seule la partie connaît. */
@@ -42,9 +43,10 @@ export function panneauDefaite(app: Application, etat: EtatPartie, a: ActionsFin
   const [titre, suite] = texteCause(issue.cause);
   const compteurs = texteCompteurs(etat.compteurs);
   const infini = etat.infini;
-  const record = app.sauvegarde.infini.record;
+  const record = estSansFin(etat.mode) ? app.sauvegarde[etat.mode].record : 0;
   return h("div", { classe: "fin gardee" },
     infini ? h("p", { classe: "score" }, h("b", { texte: accorder(infini.vague, "vague") }),
+      etat.mode === "avalanche" ? h("span", { texte: accorder(etat.billes, "bille") }) : null,
       infini.vague >= record && record > 0 ? "Ton record" : `Record${FINE}: ${record}`) : null,
     h("p", { classe: "cause" }, h("b", { texte: titre }), ` ${suite}`),
     compteurs ? h("p", { classe: "compteurs", texte: compteurs }) : null,
@@ -53,7 +55,7 @@ export function panneauDefaite(app: Application, etat: EtatPartie, a: ActionsFin
 
 function actionsDefaite(app: Application, etat: EtatPartie, a: ActionsFin): readonly HTMLElement[] {
   if (etat.mode === "defi") return [bouton("Voir le calendrier", () => app.aller("defi"), "plein")];
-  if (etat.mode === "infini") return [bouton("Accueil", () => app.aller("accueil")), bouton("Rejouer", a.recommencer, "plein")];
+  if (estSansFin(etat.mode)) return [bouton("Accueil", () => app.aller("accueil")), bouton("Rejouer", a.recommencer, "plein")];
   return [bouton("Campagne", () => allerAuTableau(app, etat.tableau!)), bouton("Réessayer", a.recommencer, "plein")];
 }
 

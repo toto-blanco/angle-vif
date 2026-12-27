@@ -145,7 +145,7 @@ async function surTelephone(s: Sauvegarde, suite: (t: Telephone) => Promise<void
   }
 }
 
-for (const [mode, entree] of [["campagne", "Continuer"], ["infini", "Infini"], ["defi", "Défi du jour"]] as const) {
+for (const [mode, entree] of [["campagne", "Continuer"], ["infini", "Infini"], ["avalanche", "Avalanche"], ["defi", "Défi du jour"]] as const) {
   test(`CA-13 : application tuée en pleine volée, mode ${mode} : le tir reste joué, la partie reprend`, () =>
     surTelephone(avecInfini(avecTableau(avancee(5), "c0.5.6")), async (telephone) => {
       const page = await telephone.allumer();
@@ -164,7 +164,7 @@ for (const [mode, entree] of [["campagne", "Continuer"], ["infini", "Infini"], [
       const s = await lireSauvegardeDe(suite);
       assert.deepEqual(s.parties[mode], JSON.parse(JSON.stringify(attendu.sauvegarde.parties[mode])));
       const affiche = await suite.textContent(".tirs .nombre");
-      assert.equal(affiche, String(mode === "infini" ? attendu.tour.apres.infini!.vague : attendu.tour.apres.tirsRestants));
+      assert.equal(affiche, String(mode === "infini" || mode === "avalanche" ? attendu.tour.apres.infini!.vague : attendu.tour.apres.tirsRestants));
       assert.equal(await etat(suite), "repos", "on peut viser aussitôt");
     }));
 }
@@ -249,6 +249,13 @@ async function parcourir(page: Page, surEcran: (nom: string) => Promise<void>): 
   }
   await page.click(bouton("Quitter"));
   await retour();
+  for (const mode of ["Infini", "Avalanche"]) {
+    await page.click(bouton(mode));
+    await page.waitForFunction(PRET);
+    await surEcran(mode);
+    await page.click('.entete [aria-label="Pause"]');
+    await page.click(bouton("Quitter"));
+  }
 }
 
 test("CA-19 : aucun mot de combat dans l'interface", () => avec({ sauvegarde: avecTableau(avancee(6), "c0.6.6") }, async (page) => {
@@ -424,6 +431,51 @@ test("son coupé à l'accueil : le choix survit à un arrêt brutal", async () =
     assert.equal(await enMarche(page), "false");
     await page.click("#menus .bouton-son");
     assert.equal(await enMarche(page), "true");
+  } finally {
+    await telephone.tuer();
+  }
+});
+
+test("avalanche : « +1 » ramassé en vol, billes et vagues comptées, défaite expliquée, partie reprise", async () => {
+  const telephone = new Telephone(navigateur, avancee(6));
+  const entete = (page: Page): Promise<string | null> => page.textContent(".entete");
+  try {
+    let page = await telephone.allumer();
+    await page.click(bouton("Avalanche"));
+    await page.waitForFunction(PRET);
+    assert.match((await page.textContent(".consigne"))!, /\+1/);
+    assert.match((await entete(page))!, /0vague.*Avalanche.*10\s+billes/);
+    let e = (await lireSauvegardeDe(page)).parties.avalanche!.etat;
+    // Cinq tirs qui ramassent quelque chose dès que possible.
+    for (let i = 0; i < 5; i++) {
+      const angle = [...Array(33).keys()].map((k) => k * 10).sort((a, b) => moteur.jouerTour(e, b).apres.billes - moteur.jouerTour(e, a).apres.billes)[0]!;
+      await tirer(page, FAIRPHONE, "avalanche", angle);
+      await finirTour(page);
+      e = moteur.jouerTour(e, angle).apres;
+    }
+    assert.ok(e.billes > 11, `${e.billes} billes`);
+    assert.equal(moteur.empreinte((await lireSauvegardeDe(page)).parties.avalanche!.etat), moteur.empreinte(e));
+    assert.match((await entete(page))!, new RegExp(`5vagues.*${e.billes}\\s+billes, record\\s+5`));
+    assert.equal(await page.textContent(".consigne"), "", "l'aide ne sert qu'une fois");
+    await page.waitForTimeout(80);
+    await telephone.tuer();
+
+    page = await telephone.allumer();
+    assert.match((await page.textContent(".menu"))!, /AvalancheVague\s+5 en cours/);
+    await page.click(bouton("Avalanche"));
+    await page.waitForFunction(PRET);
+    while (e.issue.etat === "en-cours") {
+      const angle = angleFaible(e);
+      await tirer(page, FAIRPHONE, "avalanche", angle);
+      await finirTour(page);
+      e = moteur.jouerTour(e, angle).apres;
+    }
+    assert.match((await page.textContent(".fin"))!, new RegExp(`${e.infini!.vague}\\s+vagues.*${e.billes}\\s+billes.*Ligne atteinte`));
+    await page.waitForTimeout(400);
+    await page.click(bouton("Rejouer"));
+    await page.waitForFunction(PRET);
+    const s = await lireSauvegardeDe(page);
+    assert.deepEqual([s.parties.avalanche!.etat.billes, s.avalanche.record, s.infini], [10, e.infini!.vague, { record: 23, parties: 7 }]);
   } finally {
     await telephone.tuer();
   }

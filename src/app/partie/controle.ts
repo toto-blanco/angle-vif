@@ -1,5 +1,5 @@
 /** Une partie enregistrée est-elle jouable ? Vérifie tout ce dont le moteur et l'écran ont besoin, sans rien corriger. */
-import { COLONNES, NB_ANGLES, RANGEES, RAYON } from "../../constantes.ts";
+import { BILLES_MAX, COLONNES, NB_ANGLES, RANGEES, RAYON } from "../../constantes.ts";
 import type { EtatPartie, Forme, IdTableau, Mode, PartieSuspendue } from "../../contrat.d.ts";
 
 export type Objet = Record<string, unknown>;
@@ -9,10 +9,10 @@ export const entre = (v: unknown, min: number, max: number): v is number => type
 
 const FORMES: readonly Forme[] = ["carre", "hg", "hd", "bd", "bg"];
 const GRAND = 1e9;
-const BILLES_MAX = 64;
 
 function pieceSaine(p: Objet): boolean {
   if (!entre(p["id"], 1, GRAND) || !entre(p["colonne"], 0, COLONNES - 1) || !entre(p["rangee"], 0, RANGEES)) return false;
+  if (p["type"] === "bonus") return true;
   if (p["type"] === "portail") return entre(p["paire"], 0, 1);
   if (!FORMES.some((f) => f === p["forme"])) return false;
   if (p["type"] === "mur") return true;
@@ -44,7 +44,7 @@ function issueSaine(v: unknown): boolean {
 }
 
 function modeSain(etat: Objet, mode: Mode, connu: (id: string) => boolean): boolean {
-  if (mode === "infini") {
+  if (mode === "infini" || mode === "avalanche") {
     const infini = objet(etat["infini"]);
     return etat["tableau"] === null && etat["tirsRestants"] === null
       && entre(infini["graine"], 0, 2 ** 32 - 1) && entre(infini["vague"], 0, GRAND) && piecesSaines(infini["rangeeSuivante"]);

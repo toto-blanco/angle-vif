@@ -162,6 +162,15 @@ export class Sons {
     }
   }
 
+  /** Deux notes claires qui montent. Rares (un bonus par vague) : jamais étouffées par les contacts. */
+  bonus(): void {
+    if (!this.pret()) return;
+    const v: Voix = { onde: "sine", octave: 1, duree: 0.2, gain: 0.16, coupure: 7000 };
+    this.voix = Math.min(this.voix, VOIX_MAX - 2);
+    this.note(880, v);
+    this.note(1318.5, v, 1, 0.07);
+  }
+
   portail(): void {
     if (!this.pret() || this.ctx!.currentTime - this.derniereNote < ECART_MIN) return;
     this.derniereNote = this.ctx!.currentTime;

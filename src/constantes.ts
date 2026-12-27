@@ -13,12 +13,16 @@ export const SOL = 10;
 /** 0,14 + RAYON_PORTAIL < 0,5 : un disque de portail ne touche jamais la zone de contact d'une pièce voisine. */
 export const RAYON = 0.14;
 export const RAYON_PORTAIL = 0.35;
+/** Distance entre centres à laquelle une bille ramasse un bonus. Même limite que les portails, pour la même raison. */
+export const RAYON_BONUS = 0.35;
 
 // Tir
 export const NB_ANGLES = 321;
 export const ANGLE_VERTICAL = 160;
 /** Intervalle entre deux départs de billes. */
 export const ESPACEMENT = 0.5;
+/** Plafond en avalanche : au-delà, la dernière bille partirait trop près de DUREE_MAX. */
+export const BILLES_MAX = 300;
 
 // Bille piégée
 export const CONTACTS_SANS_DEGAT_MAX = 25;
@@ -32,6 +36,10 @@ export const SOIN = 3;
 export const BILLES_INFINI = 20;
 export const RANGEES_INFINI_DEPART = 3;
 export const VAGUES_PAR_NOUVEAUTE = 5;
+
+// Avalanche
+export const BILLES_AVALANCHE = 10;
+export const VAGUES_PAR_NOUVEAUTE_AVALANCHE = 10;
 
 // Animation (sans aucun effet sur le résultat)
 /** Cases par seconde. */

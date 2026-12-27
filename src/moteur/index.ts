@@ -2,9 +2,9 @@
 import type { ApiMoteur } from "../contrat.d.ts";
 import { angleVers } from "./angles.ts";
 import { ecrireGrille, lireGrille } from "./grille.ts";
-import { apercu, creerInfini, creerPartie, empreinte, jouerTour, prochainCoup, rejouer } from "./partie.ts";
+import { apercu, creerAvalanche, creerInfini, creerPartie, empreinte, jouerTour, prochainCoup, rejouer } from "./partie.ts";
 
 export const moteur: ApiMoteur = {
   version: "1.0.0",
-  creerPartie, creerInfini, jouerTour, prochainCoup, apercu, angleVers, rejouer, empreinte, lireGrille, ecrireGrille,
+  creerPartie, creerInfini, creerAvalanche, jouerTour, prochainCoup, apercu, angleVers, rejouer, empreinte, lireGrille, ecrireGrille,
 };

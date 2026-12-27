@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CLE_SAUVEGARDE, CLE_SECOURS } from "../../src/constantes.ts";
-import type { ApiContenu, IdTableau, Sauvegarde } from "../../src/contrat.d.ts";
+import type { ApiContenu, IdTableau, Sauvegarde, Mode } from "../../src/contrat.d.ts";
 import { lireSauvegarde, sauvegardeNeuve } from "../../src/app/partie/sauvegarde.ts";
 import type { Magasin } from "../../src/app/partie/sauvegarde.ts";
-import { dateLocale, etatDefi, lacher, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, prochainDefi, rangerFin, recommencer } from "../../src/app/partie/session.ts";
+import { dateLocale, etatDefi, lacher, marquerVues, ouvrirDefi, ouvrirSansFin, ouvrirTableau, prochainDefi, rangerFin, recommencer } from "../../src/app/partie/session.ts";
 import { moteur } from "../../src/moteur/index.ts";
 import { tableauxExemples } from "../../src/exemples/tableaux.ts";
 
@@ -22,7 +22,7 @@ const contenu: ApiContenu = {
 };
 const neuve = (): Sauvegarde => sauvegardeNeuve("essai");
 const tableau = tableauxExemples[0]!;
-const tirer = (s: Sauvegarde, angle: number, mode: "campagne" | "defi" | "infini" = "campagne"): Sauvegarde => lacher(s, moteur, mode, angle).sauvegarde;
+const tirer = (s: Sauvegarde, angle: number, mode: Mode = "campagne"): Sauvegarde => lacher(s, moteur, mode, angle).sauvegarde;
 
 test("un essai commence au premier lâcher, pas à l'ouverture", () => {
   let s = ouvrirTableau(neuve(), moteur, contenu, "c0.1.6");
@@ -66,7 +66,7 @@ test("fin vue : la place est prête pour la suite, sans rien compter", () => {
 
 test("changer de mode suspend sans perdre", () => {
   const entame = tirer(ouvrirTableau(neuve(), moteur, contenu, "c0.1.6"), 160);
-  const s = tirer(ouvrirInfini(entame, moteur, 7, false), 120, "infini");
+  const s = tirer(ouvrirSansFin(entame, moteur, "infini", 7, false), 120, "infini");
   assert.equal(s.parties.campagne, entame.parties.campagne);
   assert.equal(s.resultats["c0.1.6"]!.premierEssai, "en-cours");
   assert.equal(s.infini.parties, 1);
@@ -132,12 +132,39 @@ test("M6 : aucune partie réelle n'est prise pour une sauvegarde abîmée", () =
     for (verifier(s); s.parties.campagne!.etat.issue.etat === "en-cours"; verifier(s)) s = tirer(s, suivant());
   }
   let fins = 0;
-  for (let graine = 1; graine <= 25; graine++) {
-    let s = ouvrirInfini(neuve(), moteur, graine, true);
-    for (verifier(s); s.parties.infini!.etat.issue.etat === "en-cours"; verifier(s)) s = tirer(s, suivant(), "infini");
-    fins++;
+  for (const mode of ["infini", "avalanche"] as const) {
+    for (let graine = 1; graine <= 25; graine++) {
+      let s = ouvrirSansFin(neuve(), moteur, mode, graine, true);
+      for (verifier(s); s.parties[mode]!.etat.issue.etat === "en-cours"; verifier(s)) s = tirer(s, suivant(), mode);
+      fins++;
+    }
   }
-  assert.equal(fins, 25);
+  assert.equal(fins, 50);
+});
+
+test("mise à jour depuis la 1.1, qui n'avait pas d'avalanche : rien n'est perdu", () => {
+  let s = tirer(ouvrirTableau(neuve(), moteur, contenu, "c0.1.6"), 160);
+  s = tirer(tirer(ouvrirSansFin(s, moteur, "infini", 7, true), 120, "infini"), 90, "infini");
+  s = tirer(ouvrirDefi(s, moteur, contenu, "2026-12-27"), 100, "defi");
+  const { avalanche: _, parties: { avalanche: __, ...parties }, ...ancienne } = s;
+  const donnees = new Map([[CLE_SAUVEGARDE, JSON.stringify({ ...ancienne, parties })]]);
+  const lue = lireSauvegarde({ lire: (c) => donnees.get(c) ?? null, ecrire: (c, v) => void donnees.set(c, v) }, contenu);
+  assert.deepEqual(lue, s);
+  assert.equal(donnees.has(CLE_SECOURS), false);
+});
+
+test("avalanche : record, nombre de parties et partie suspendue, sans toucher à l'infini", () => {
+  let s = ouvrirSansFin(neuve(), moteur, "avalanche", 11, false);
+  assert.equal(s.parties.avalanche!.etat.billes, 10);
+  s = tirer(tirer(s, 150, "avalanche"), 170, "avalanche");
+  assert.deepEqual([s.avalanche, s.infini], [{ record: 2, parties: 1 }, { record: 0, parties: 0 }]);
+  assert.equal(ouvrirSansFin(s, moteur, "avalanche", 99, false), s, "la partie en cours est reprise");
+  while (s.parties.avalanche!.etat.issue.etat === "en-cours") s = tirer(s, 0, "avalanche");
+  const { record } = s.avalanche;
+  s = rangerFin(s, moteur, contenu, "avalanche");
+  assert.equal(s.parties.avalanche, null);
+  s = tirer(ouvrirSansFin(s, moteur, "avalanche", 12, true), 150, "avalanche");
+  assert.deepEqual(s.avalanche, { record, parties: 2 });
 });
 
 test("défi : réserve épuisée, la liste repart du tableau tiré", () => {

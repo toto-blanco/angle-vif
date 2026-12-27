@@ -11,7 +11,7 @@ export interface Geometrie {
   readonly haut: number;
   /** Trait du sol, sous le centre des billes. */
   readonly sol: number;
-  /** Rangées réservées au-dessus du plateau : 1 en infini, pour la rangée suivante. */
+  /** Rangées réservées au-dessus du plateau : 1 sans fin, pour la rangée suivante. */
   readonly rangeesHautes: 0 | 1;
 }
 
@@ -20,8 +20,8 @@ const ENTETE_MIN = 54;
 const BANDE_MIN = 78;
 const MARGE_COTE = 5;
 
-export function calculerGeometrie(largeur: number, hauteur: number, infini: boolean): Geometrie {
-  const rangeesHautes = infini ? 1 : 0;
+export function calculerGeometrie(largeur: number, hauteur: number, sansFin: boolean): Geometrie {
+  const rangeesHautes = sansFin ? 1 : 0;
   const cases = RANGEES + rangeesHautes + RAYON;
   const cellule = Math.floor(Math.min(
     (largeur - 2 * MARGE_COTE) / COLONNES,

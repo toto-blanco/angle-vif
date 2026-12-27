@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Cran, IdTableau, IndiceAngle, Mode, Monde, ResultatTableau, Sauvegarde } from "../../src/contrat.d.ts";
 import { contenu, moteur } from "../../src/app/branchement.ts";
 import { sauvegardeNeuve } from "../../src/app/partie/sauvegarde.ts";
-import { ouvrirInfini, ouvrirTableau } from "../../src/app/partie/session.ts";
+import { estSansFin, ouvrirSansFin, ouvrirTableau } from "../../src/app/partie/session.ts";
 import { calculerGeometrie, versX, versY } from "../../src/app/rendu/geometrie.ts";
 import { enRadians } from "../../src/app/rendu/lanceur.ts";
 
@@ -161,14 +161,14 @@ export function avecTableau(s: Sauvegarde, id: IdTableau): Sauvegarde {
   return ouvrirTableau(s, moteur, contenu, id);
 }
 export function avecInfini(s: Sauvegarde, graine = 12345): Sauvegarde {
-  return ouvrirInfini(s, moteur, graine, true);
+  return ouvrirSansFin(s, moteur, "infini", graine, true);
 }
 
 // ───────────── Gestes ─────────────
 
 /** Point de l'écran à viser pour obtenir exactement cet angle. */
 export function cible(taille: { width: number; height: number }, mode: Mode, tirX: number, angle: IndiceAngle): { x: number; y: number } {
-  const g = calculerGeometrie(taille.width, taille.height, mode === "infini");
+  const g = calculerGeometrie(taille.width, taille.height, estSansFin(mode));
   const a = enRadians(angle);
   // Assez loin du lanceur pour être précis, sans sortir de l'écran.
   const portee = Math.min(6.5, Math.cos(a) > 0.02 ? (6.9 - tirX) / Math.cos(a) : Infinity, Math.cos(a) < -0.02 ? (0.1 - tirX) / Math.cos(a) : Infinity);

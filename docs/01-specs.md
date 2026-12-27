@@ -106,6 +106,8 @@ Cible par monde : celle du premier tableau, + 5 points au cran 1, + 10 au cran 2
 
 **Infini** (ouvert d'emblée). 20 billes, tirs illimités, 3 rangées au départ. À chaque tour, tout descend (seule façon d'y perdre) et une rangée de 2 à 5 briques entre ; la suivante est visible en transparence. Une nouveauté toutes les 5 vagues, dans l'ordre des mondes ; les PV montent. Murs et portails s'effacent en rangée 10 ; une paire de portails entre sur une même rangée. Score : vagues survécues, record local. Durée visée : 5 à 10 min.
 
+**Avalanche** (ouvert d'emblée ; demande du joueur, 27/12/2026). Tirs illimités, 10 billes et 3 rangées au départ. À chaque tour, tout descend d'une rangée et une nouvelle entre : 2 à 5 briques et un bonus « +1 ». La première bille qui touche le bonus le ramasse sans dévier ; le tir suivant compte une bille de plus, jusqu'à 300. Un bonus manqué descend, puis s'efface en rangée 10. PV moyens à la vague *v* : 12 + 1,2 *v* + 0,02 *v*² ⚙, donc plus vite que les billes. Carrés et triangles d'abord, puis une nouveauté toutes les 10 vagues : murs, portails, blindées, marcheuses. Pas de soigneuse : 3 PV rendus ne se verraient plus. Score : vagues survécues, record local. L'Infini garde ses 20 billes fixes.
+
 **Défi du jour.** Un tableau, un essai, 40 % d'échec visé. La date le tire d'une réserve embarquée de 180 tableaux prouvés gagnables (30 par monde), parmi ceux dont toutes les nouveautés ont été rencontrées, sans répétition avant épuisement. Choix figé à la première ouverture du jour. Historique : calendrier réussi / raté.
 
 **Ni étoiles ni score en campagne :** juste un anneau sur les tableaux gagnés au premier essai.
@@ -113,7 +115,7 @@ Cible par monde : celle du premier tableau, + 5 points au cran 1, + 10 au cran 2
 ## 6. Écrans
 
 - **Premier lancement :** droit au tableau 1-1, avec « Glisse, vise, relâche ».
-- **Accueil :** Continuer, Campagne (cran, mondes, tableaux), Infini, Défi du jour, Statistiques, Réglages.
+- **Accueil :** Continuer, Campagne (cran, mondes, tableaux), Infini, Avalanche, Défi du jour, Statistiques, Réglages.
 - **Jeu :** tirs et billes en haut, bande de tir en bas, pause.
 - **Fiche de pièce :** une phrase et une animation à la première rencontre ; relisible en pause.
 - **Victoire :** tirs restants, Suivant.
@@ -121,7 +123,7 @@ Cible par monde : celle du premier tableau, + 5 points au cran 1, + 10 au cran 2
   - Cause : « Tirs épuisés : il restait 2 briques, 14 PV » (en surbrillance) ou « Ligne atteinte : marcheuse, colonne 3 » (avec son trajet).
   - Compteurs non nuls : PV soignés, coups sur blindage.
   - Réessayer le même tableau (absent du défi).
-- **Statistiques :** « Ratés au premier essai » sur les 20 derniers tableaux distincts, puis par monde et cran, cible en regard. Défi et infini exclus.
+- **Statistiques :** « Ratés au premier essai » sur les 20 derniers tableaux distincts, puis par monde et cran, cible en regard. Défi, infini et avalanche exclus ; records des deux derniers en bas.
 
 Un essai commence au premier lâcher. Recommencer ou abandonner ensuite compte comme raté. Fermer l'app met en pause ; un tir lâché ne s'annule jamais.
 
@@ -160,6 +162,7 @@ Un essai commence au premier lâcher. Recommencer ou abandonner ensuite compte c
 | CA-17 | Fairphone 4, 20 billes : 95 % des images en ≤ 16,7 ms ; démarrage ≤ 2,5 s. |
 | CA-18 | Viser depuis le bord de l'écran ne déclenche pas le retour système. |
 | CA-19 | L'interface dit « briques », « murs », « portails », sans vocabulaire de combat. |
+| CA-21 | Avalanche : médiane de la Référence entre 40 et 55 vagues ; un bonus est ramassé si et seulement si une bille passe dessus, et ne dévie aucune bille ; sauvegarde d'avant la 1.2 relue sans perte. |
 | CA-20 | **Réel :** après 20 tableaux distincts, ratés au premier essai et cible des mondes joués diffèrent de 4 tableaux au plus. Sinon, recalibrer. |
 
 ## 9. Hors périmètre V1

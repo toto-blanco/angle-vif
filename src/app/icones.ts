@@ -8,6 +8,8 @@ export const ICONES = {
   campagne: trait("M3 3H10V10H3ZM14 21H21V14ZM14 3H21L14 10ZM3 14L10 21H3Z", 1.8),
   /** Le signe infini, plié à angles vifs. */
   infini: trait("M2.5 6.5V17.5L21.5 6.5V17.5Z", 2),
+  /** Deux briques et leur descente. */
+  avalanche: trait("M3 3H10V9H3ZM14 3H21V9H14ZM12 12V20M6.5 15.5L12 21L17.5 15.5", 1.9),
   defi: trait("M3 5H21V15L15 21H3ZM8 2V8M16 2V8M7.5 14L10.5 17L16 11.5", 1.8),
   statistiques: trait("M4 21V13M10 21V8M16 21V15M22 21V3", 2.4),
   reglages: trait("M2 7H12M17 7H22M12 4H17V10H12ZM2 17H6M11 17H22M6 14H11V20H6Z", 1.9),

@@ -463,7 +463,7 @@ const NATURES = ["simple", "blindee", "soigneuse", "marcheuse", "mur", "portail"
 export function silhouette(pieces: readonly Piece[]): Silhouette {
   const s = new Uint8Array(LARGEUR * HAUTEUR);
   for (const p of pieces) {
-    s[p.rangee * LARGEUR + p.colonne] = 1 + NATURES.indexOf(p.type) * 5 + (p.type === "portail" ? 0 : 1 + FORMES.indexOf(p.forme));
+    s[p.rangee * LARGEUR + p.colonne] = 1 + NATURES.indexOf(p.type) * 5 + (p.type === "portail" || p.type === "bonus" ? 0 : 1 + FORMES.indexOf(p.forme));
   }
   return s;
 }

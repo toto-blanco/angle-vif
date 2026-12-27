@@ -16,7 +16,7 @@ export interface Contour { readonly cases: Uint8Array; readonly miroir: Uint8Arr
 export function contourDe(pieces: readonly Piece[]): Contour {
   const cases = new Uint8Array(CASES), miroir = new Uint8Array(CASES);
   for (const p of pieces) {
-    const forme = p.type === "portail" ? DISQUE : 1 + FORMES.indexOf(p.forme), debut = p.rangee * COLONNES;
+    const forme = p.type === "portail" || p.type === "bonus" ? DISQUE : 1 + FORMES.indexOf(p.forme), debut = p.rangee * COLONNES;
     cases[debut + p.colonne] = forme;
     miroir[debut + COLONNES - 1 - p.colonne] = REFLET[forme]!;
   }

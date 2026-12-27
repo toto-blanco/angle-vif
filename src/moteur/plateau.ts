@@ -5,17 +5,18 @@
 import { COLONNES, RANGEES } from "../constantes.ts";
 import type { Cote, Forme, Piece } from "../contrat.d.ts";
 
-/** Une rangée de plus que le plateau : la ligne franchie à une défaite en infini. */
+/** Une rangée de plus que le plateau : la ligne franchie à une défaite sans fin. */
 export const NB_CASES = COLONNES * (RANGEES + 1);
 
 export const VIDE = 0;
 export const MUR = 1;
 export const PORTAIL = 2;
+export const BONUS = 3;
 /** À partir de ce type, la case contient une brique. */
-export const SIMPLE = 3;
-export const BLINDEE = 4;
-export const SOIGNEUSE = 5;
-export const MARCHEUSE = 6;
+export const SIMPLE = 4;
+export const BLINDEE = 5;
+export const SOIGNEUSE = 6;
+export const MARCHEUSE = 7;
 
 export const FORMES: readonly Forme[] = ["carre", "hg", "hd", "bd", "bg"];
 
@@ -54,6 +55,10 @@ export function poserPiece(p: Plateau, piece: Piece): void {
     p.code[k] = coder(PORTAIL, 0, piece.paire);
     return;
   }
+  if (piece.type === "bonus") {
+    p.code[k] = coder(BONUS, 0, 0);
+    return;
+  }
   const forme = FORMES.indexOf(piece.forme);
   if (piece.type === "mur") {
     p.code[k] = coder(MUR, forme, 0);
@@ -84,6 +89,7 @@ export function extrairePieces(p: Plateau): Piece[] {
     switch (typeDe(code)) {
       case MUR: pieces.push({ type: "mur", id, colonne, rangee, forme }); break;
       case PORTAIL: pieces.push({ type: "portail", id, colonne, rangee, paire: orientation === 0 ? 0 : 1 }); break;
+      case BONUS: pieces.push({ type: "bonus", id, colonne, rangee }); break;
       case SIMPLE: pieces.push({ type: "simple", id, colonne, rangee, pv, pvMax, forme }); break;
       case BLINDEE: pieces.push({ type: "blindee", id, colonne, rangee, pv, pvMax, forme: "carre", face: orientation }); break;
       case SOIGNEUSE: pieces.push({ type: "soigneuse", id, colonne, rangee, pv, pvMax, forme }); break;

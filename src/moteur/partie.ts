@@ -1,12 +1,12 @@
 /** Déroulé d'une partie, au format du contrat. Aucune fonction ne modifie l'état reçu. */
-import { BILLES_INFINI, COLONNES, RANGEES_INFINI_DEPART } from "../constantes.ts";
+import { BILLES_AVALANCHE, BILLES_INFINI, BILLES_MAX, COLONNES, RANGEES_INFINI_DEPART } from "../constantes.ts";
 import type {
-  Apercu, BriqueSurLigne, Case, EtatInfini, EtatPartie, Graine, IndiceAngle, Issue, PhaseBriques, Piece, ResultatTour,
-  Tableau,
+  Apercu, Brique, BriqueSurLigne, Case, EtatInfini, EtatPartie, Graine, IndiceAngle, Issue, ModeSansFin, PhaseBriques, Piece,
+  ResultatTour, Tableau,
 } from "../contrat.d.ts";
 import { angleValide, DX, DY } from "./angles.ts";
 import { hacherTexte } from "./hasard.ts";
-import { rangeeInfinie } from "./infini.ts";
+import { rangeeDe } from "./infini.ts";
 import { decrirePhase } from "./phase.ts";
 import { chargerPieces, creerPlateau, extrairePieces, type Plateau } from "./plateau.ts";
 import { bilan, simulerVolee, type Trace } from "./volee.ts";
@@ -14,7 +14,7 @@ import { bilan, simulerVolee, type Trace } from "./volee.ts";
 const plateau = creerPlateau();
 const plateauEntree = creerPlateau();
 
-const estBrique = (p: Piece): boolean => p.type !== "mur" && p.type !== "portail";
+const estBrique = (p: Piece): p is Brique => p.type !== "mur" && p.type !== "portail" && p.type !== "bonus";
 
 export function creerPartie(tableau: Tableau, mode: "campagne" | "defi"): EtatPartie {
   if (!tableau.pieces.some(estBrique)) throw new Error(`Tableau ${tableau.id} sans brique`);
@@ -25,20 +25,23 @@ export function creerPartie(tableau: Tableau, mode: "campagne" | "defi"): EtatPa
   };
 }
 
-export function creerInfini(graine: Graine): EtatPartie {
+export const creerInfini = (graine: Graine): EtatPartie => creerSansFin("infini", graine, BILLES_INFINI);
+export const creerAvalanche = (graine: Graine): EtatPartie => creerSansFin("avalanche", graine, BILLES_AVALANCHE);
+
+function creerSansFin(mode: ModeSansFin, graine: Graine, billes: number): EtatPartie {
   const pieces: Piece[] = [];
   for (let rangee = 0; rangee < RANGEES_INFINI_DEPART; rangee++) {
-    for (const p of rangeeInfinie(graine, RANGEES_INFINI_DEPART - 1 - rangee)) pieces.push({ ...p, rangee });
+    for (const p of rangeeDe(mode, graine, RANGEES_INFINI_DEPART - 1 - rangee)) pieces.push({ ...p, rangee });
   }
   return {
-    mode: "infini", tableau: null, billes: BILLES_INFINI, tirsRestants: null, tirsJoues: 0, tirX: COLONNES / 2, pieces,
+    mode, tableau: null, billes, tirsRestants: null, tirsJoues: 0, tirX: COLONNES / 2, pieces,
     compteurs: { degats: 0, pvSoignes: 0, coupsSurBlindage: 0 },
-    infini: { graine, vague: 0, rangeeSuivante: rangeeInfinie(graine, RANGEES_INFINI_DEPART) },
+    infini: { graine, vague: 0, rangeeSuivante: rangeeDe(mode, graine, RANGEES_INFINI_DEPART) },
     issue: { etat: "en-cours" },
   };
 }
 
-/** Plateau de la rangée qui entre, ou null hors infini. */
+/** Plateau de la rangée qui entre, ou null en campagne et au défi. */
 function entreeDe(infini: EtatInfini | null): Plateau | null {
   if (!infini) return null;
   chargerPieces(plateauEntree, infini.rangeeSuivante);
@@ -62,12 +65,12 @@ export function jouerTour(etat: EtatPartie, angle: IndiceAngle): ResultatTour {
   chargerPieces(plateau, etat.pieces);
   const trace: Trace = { trajets: [], evenements: [] };
   simulerVolee(plateau, etat.tirX, DX[angle]!, DY[angle]!, etat.billes, etat.infini !== null, trace);
-  const { degats, coupsSurBlindage, tirX, duree, victoire } = bilan;
+  const { degats, coupsSurBlindage, bonus, tirX, duree, victoire } = bilan;
   const volee = { angle, trajets: trace.trajets, evenements: trace.evenements, duree };
 
   const tirsRestants = etat.tirsRestants === null ? null : etat.tirsRestants - 1;
   const suite = (pieces: readonly Piece[], pvSoignes: number, infini: EtatInfini | null, issue: Issue): EtatPartie => ({
-    mode: etat.mode, tableau: etat.tableau, billes: etat.billes, tirsRestants, tirsJoues: etat.tirsJoues + 1, tirX, pieces,
+    mode: etat.mode, tableau: etat.tableau, billes: Math.min(BILLES_MAX, etat.billes + bonus), tirsRestants, tirsJoues: etat.tirsJoues + 1, tirX, pieces,
     compteurs: {
       degats: etat.compteurs.degats + degats,
       pvSoignes: etat.compteurs.pvSoignes + pvSoignes,
@@ -81,7 +84,7 @@ export function jouerTour(etat: EtatPartie, angle: IndiceAngle): ResultatTour {
   if (tirsRestants === 0) {
     const briques: number[] = [];
     let pvRestants = 0;
-    for (const p of pieces) if (p.type !== "mur" && p.type !== "portail") { briques.push(p.id); pvRestants += p.pv; }
+    for (const p of pieces) if (estBrique(p)) { briques.push(p.id); pvRestants += p.pv; }
     return { volee, phase: null, apres: suite(pieces, 0, null, { etat: "perdue", cause: { type: "tirs-epuises", briques, pvRestants } }) };
   }
 
@@ -93,7 +96,7 @@ export function jouerTour(etat: EtatPartie, angle: IndiceAngle): ResultatTour {
     const { graine, vague } = etat.infini;
     infini = {
       graine, vague: perdue ? vague : vague + 1,
-      rangeeSuivante: rangeeInfinie(graine, etat.tirsJoues + 1 + RANGEES_INFINI_DEPART),
+      rangeeSuivante: rangeeDe(etat.mode as ModeSansFin, graine, etat.tirsJoues + 1 + RANGEES_INFINI_DEPART),
     };
   }
   let issue: Issue = { etat: "en-cours" };
@@ -102,7 +105,7 @@ export function jouerTour(etat: EtatPartie, angle: IndiceAngle): ResultatTour {
     const apres = new Map(phase.piecesApres.map((p) => [p.id, p]));
     const briques = phase.surLigne.map((id): BriqueSurLigne => {
       const p = apres.get(id)!;
-      if (p.type === "mur" || p.type === "portail") throw new Error("Seule une brique peut franchir la ligne");
+      if (!estBrique(p)) throw new Error("Seule une brique peut franchir la ligne");
       return { piece: id, type: p.type, colonne: p.colonne, trajet: trajetDe(p, avant, phase) };
     });
     issue = { etat: "perdue", cause: { type: "ligne-atteinte", briques } };
@@ -117,14 +120,14 @@ export function prochainCoup(etat: EtatPartie): PhaseBriques | null {
 }
 
 /**
- * Début du vrai trajet de la première bille. La volée entière est simulée : les billes suivantes peuvent casser une
- * brique que la première retrouve ensuite par un portail.
+ * Début du vrai trajet de la première bille, toutes les billes en jeu : les suivantes peuvent casser une brique que la
+ * première retrouve ensuite par un portail. La simulation s'arrête dès que ce début est connu.
  */
 export function apercu(etat: EtatPartie, angle: IndiceAngle, contacts: 1 | 2): Apercu {
   if (!angleValide(angle)) throw new Error(`Angle invalide : ${angle}`);
   chargerPieces(plateau, etat.pieces);
   const trace: Trace = { trajets: [], evenements: [] };
-  simulerVolee(plateau, etat.tirX, DX[angle]!, DY[angle]!, etat.billes, etat.infini !== null, trace);
+  simulerVolee(plateau, etat.tirX, DX[angle]!, DY[angle]!, etat.billes, etat.infini !== null, trace, contacts);
   const vus: Apercu["contacts"][number][] = [];
   for (const e of trace.evenements) {
     if (e.type !== "contact" || e.bille !== 0) continue;
@@ -151,6 +154,7 @@ export function rejouer(depart: EtatPartie, angles: readonly IndiceAngle[]): Eta
 function decrire(p: Piece): string {
   const place = `${p.id}@${p.colonne},${p.rangee}`;
   if (p.type === "portail") return `P${p.paire}${place}`;
+  if (p.type === "bonus") return `+${place}`;
   if (p.type === "mur") return `#${p.forme}${place}`;
   const sens = p.type === "blindee" ? p.face : p.type === "marcheuse" ? p.cap : "";
   return `${p.type}${sens}${p.forme}${place}:${p.pv}/${p.pvMax}`;

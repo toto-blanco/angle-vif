@@ -3,10 +3,11 @@
  * Un tir lâché est enregistré avec son résultat avant toute animation : fermer l'application ne l'annule pas.
  */
 import type {
-  ApiContenu, ApiMoteur, EtatPartie, Graine, IdTableau, IndiceAngle, Mode, Nouveaute, PartieSuspendue, ResultatTableau, ResultatTour, Sauvegarde,
+  ApiContenu, ApiMoteur, EtatPartie, Graine, IdTableau, IndiceAngle, Mode, ModeSansFin, Nouveaute, PartieSuspendue, ResultatTableau, ResultatTour, Sauvegarde,
 } from "../../contrat.d.ts";
 import { tableauApres } from "./progression.ts";
 
+export const estSansFin = (mode: Mode): mode is ModeSansFin => mode === "infini" || mode === "avalanche";
 const enCours = (p: PartieSuspendue | null): p is PartieSuspendue => p !== null && p.etat.issue.etat === "en-cours";
 const avecPartie = (s: Sauvegarde, mode: Mode, partie: PartieSuspendue | null): Sauvegarde =>
   ({ ...s, parties: { ...s.parties, [mode]: partie } });
@@ -34,9 +35,9 @@ export function recommencer(s: Sauvegarde, moteur: ApiMoteur, contenu: ApiConten
   return avecPartie(abandonner(s), "campagne", { etat: moteur.creerPartie(contenu.tableau(id), "campagne"), angles: [] });
 }
 
-export function ouvrirInfini(s: Sauvegarde, moteur: ApiMoteur, graine: Graine, nouvelle: boolean): Sauvegarde {
-  if (!nouvelle && enCours(s.parties.infini)) return s;
-  return avecPartie(s, "infini", { etat: moteur.creerInfini(graine), angles: [] });
+export function ouvrirSansFin(s: Sauvegarde, moteur: ApiMoteur, mode: ModeSansFin, graine: Graine, nouvelle: boolean): Sauvegarde {
+  if (!nouvelle && enCours(s.parties[mode])) return s;
+  return avecPartie(s, mode, { etat: mode === "infini" ? moteur.creerInfini(graine) : moteur.creerAvalanche(graine), angles: [] });
 }
 
 /** Joue le tir et range tout ce qu'il change. */
@@ -47,7 +48,7 @@ export function lacher(s: Sauvegarde, moteur: ApiMoteur, mode: Mode, angle: Indi
   let suite = avecPartie(s, mode, { etat: tour.apres, angles: [...partie.angles, angle] });
   if (mode === "campagne") suite = compterEssai(suite, partie.etat, tour.apres, angle);
   else if (mode === "defi") suite = compterDefi(suite, tour.apres);
-  else suite = compterInfini(suite, partie.etat, tour.apres);
+  else suite = compterVagues(suite, mode, partie.etat, tour.apres);
   return { sauvegarde: suite, tour };
 }
 
@@ -74,9 +75,9 @@ function compterEssai(s: Sauvegarde, avant: EtatPartie, apres: EtatPartie, angle
   return avecResultat({ ...s, premiersEssais }, id, r);
 }
 
-function compterInfini(s: Sauvegarde, avant: EtatPartie, apres: EtatPartie): Sauvegarde {
-  const vague = apres.infini?.vague ?? 0;
-  return { ...s, infini: { record: Math.max(s.infini.record, vague), parties: s.infini.parties + (avant.tirsJoues === 0 ? 1 : 0) } };
+function compterVagues(s: Sauvegarde, mode: ModeSansFin, avant: EtatPartie, apres: EtatPartie): Sauvegarde {
+  const { record, parties } = s[mode];
+  return { ...s, [mode]: { record: Math.max(record, apres.infini?.vague ?? 0), parties: parties + (avant.tirsJoues === 0 ? 1 : 0) } };
 }
 
 function compterDefi(s: Sauvegarde, apres: EtatPartie): Sauvegarde {
@@ -93,7 +94,7 @@ function compterDefi(s: Sauvegarde, apres: EtatPartie): Sauvegarde {
 export function rangerFin(s: Sauvegarde, moteur: ApiMoteur, contenu: ApiContenu, mode: Mode): Sauvegarde {
   const etat = s.parties[mode]?.etat;
   if (!etat || etat.issue.etat === "en-cours" || mode === "defi") return s;
-  if (mode === "infini" || !etat.tableau) return avecPartie(s, mode, null);
+  if (estSansFin(mode) || !etat.tableau) return avecPartie(s, mode, null);
   const suivant = etat.issue.etat === "gagnee" ? tableauApres(s.resultats, etat.tableau) : etat.tableau;
   try {
     return ouvrirTableau(s, moteur, contenu, suivant);

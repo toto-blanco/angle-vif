@@ -1,5 +1,5 @@
 /** Ce que les écrans attendent de l'application. */
-import type { IdTableau, Mode, Monde, Nouveaute, Sauvegarde } from "../contrat.d.ts";
+import type { IdTableau, Mode, ModeSansFin, Monde, Nouveaute, Sauvegarde } from "../contrat.d.ts";
 import type { Vibrations } from "./pont.ts";
 import type { Sons } from "./sons.ts";
 
@@ -20,7 +20,7 @@ export interface Application {
   finVue(mode: Mode): void;
   /** À appeler quand une partie devient jouable ou cesse de l'être : pause, reprise, fiche, fin. */
   signaler(): void;
-  jouerInfini(nouvelle: boolean): void;
+  jouerSansFin(mode: ModeSansFin, nouvelle: boolean): void;
   jouerDefi(): void;
   /** Montre une fiche de pièce par-dessus l'écran courant. */
   fiche(piece: Nouveaute, fermer: () => void): void;

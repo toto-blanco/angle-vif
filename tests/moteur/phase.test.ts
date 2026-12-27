@@ -4,7 +4,7 @@ import type { EtatPartie, Piece, Tableau } from "../../src/contrat.d.ts";
 import { tableauxExemples } from "../../src/exemples/tableaux.ts";
 import { creerHasard, entier } from "../../src/moteur/hasard.ts";
 import { moteur } from "../../src/moteur/index.ts";
-import { rangeeInfinie } from "../../src/moteur/infini.ts";
+import { rangeeDe } from "../../src/moteur/infini.ts";
 import { enCase, etatAuHasard, etatAvec, etatDe } from "./aides.ts";
 
 test("CA-05 : sur 1 000 états, prochain coup affiché = phase réelle après une volée sans effet", () => {
@@ -123,12 +123,13 @@ test("infini : 2 à 5 briques par rangée, une nouveauté toutes les 5 vagues da
   const premiers = { mur: 5, portail: 10, blindee: 15, soigneuse: 20, marcheuse: 25 };
   for (let graine = 0; graine < 200; graine++) {
     for (let numero = 0; numero < 60; numero++) {
-      const vague = Math.max(0, numero - 2), rangee = rangeeInfinie(graine, numero);
+      const vague = Math.max(0, numero - 2), rangee = rangeeDe("infini", graine, numero);
       const briques = rangee.filter((p) => "pv" in p).length;
       assert.ok(briques >= 2 && briques <= 5 && rangee.length <= 7);
-      assert.deepEqual(rangee, rangeeInfinie(graine, numero));
+      assert.deepEqual(rangee, rangeeDe("infini", graine, numero));
       for (const p of rangee) {
         assert.equal(p.id, 1 + p.colonne + 7 * numero);
+        assert.ok(p.type !== "bonus", "réservé à l'avalanche");
         if (p.type !== "simple") assert.ok(vague >= premiers[p.type], `${p.type} en vague ${vague}`);
       }
       for (const [type, premiere] of Object.entries(premiers)) if (vague === premiere) assert.ok(rangee.some((p) => p.type === type), `${type}, graine ${graine}`);

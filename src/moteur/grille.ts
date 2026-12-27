@@ -4,7 +4,7 @@ import type { Cote, Forme, GrilleTexte, Piece } from "../contrat.d.ts";
 
 const LETTRES: Readonly<Record<string, Forme>> = { a: "hg", b: "hd", c: "bd", d: "bg" };
 const SIGNES = "^>v<";
-const MOTIF = /^(?:(#)([abcd]?)|P([12])|([BSM]?)([1-9]\d*)([abcd]?)([\^>v<]?))$/;
+const MOTIF = /^(?:(#)([abcd]?)|P([12])|([BSM]?)([1-9]\d*)([abcd]?)([\^>v<]?)|(\+))$/;
 
 export function lireGrille(grille: GrilleTexte): readonly Piece[] {
   const rangees = grille.split("/");
@@ -26,7 +26,11 @@ export function lireGrille(grille: GrilleTexte): readonly Piece[] {
       const m = MOTIF.exec(mot);
       if (!m) return refuser("pièce inconnue");
       const id = pieces.length + 1;
-      const [, mur, formeMur, paire, type, chiffres, lettre, signe] = m;
+      const [, mur, formeMur, paire, type, chiffres, lettre, signe, bonus] = m;
+      if (bonus) {
+        pieces.push({ type: "bonus", id, colonne, rangee });
+        return;
+      }
       if (paire) {
         const numero = paire === "1" ? 0 : 1;
         portails[numero]!++;
@@ -61,11 +65,12 @@ export function ecrireGrille(pieces: readonly Piece[]): GrilleTexte {
   for (const p of pieces) derniere = Math.max(derniere, p.rangee);
   const cases = Array.from({ length: derniere + 1 }, () => new Array<string>(COLONNES).fill("."));
   for (const p of pieces) {
-    const lettre = p.type === "portail" ? "" : { carre: "", hg: "a", hd: "b", bd: "c", bg: "d" }[p.forme];
+    const lettre = p.type === "portail" || p.type === "bonus" ? "" : { carre: "", hg: "a", hd: "b", bd: "c", bg: "d" }[p.forme];
     let mot: string;
     switch (p.type) {
       case "mur": mot = `#${lettre}`; break;
       case "portail": mot = `P${p.paire + 1}`; break;
+      case "bonus": mot = "+"; break;
       case "simple": mot = `${p.pv}${lettre}`; break;
       case "soigneuse": mot = `S${p.pv}${lettre}`; break;
       case "blindee": mot = `B${p.pv}${SIGNES[p.face]}`; break;

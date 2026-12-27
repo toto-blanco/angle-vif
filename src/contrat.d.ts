@@ -62,8 +62,11 @@ export interface Mur extends PieceBase { readonly type: "mur"; readonly forme: F
 /** Exactement deux portails par paire. paire 0 s'affiche « I », paire 1 « II ». Disque centré dans la case. */
 export interface Portail extends PieceBase { readonly type: "portail"; readonly paire: 0 | 1 }
 
+/** « +1 », seulement en avalanche. La première bille qui le touche le ramasse sans dévier : une bille de plus dès le tir suivant. */
+export interface Bonus extends PieceBase { readonly type: "bonus" }
+
 export type Brique = BriqueSimple | BriqueBlindee | BriqueSoigneuse | BriqueMarcheuse;
-export type Piece = Brique | Mur | Portail;
+export type Piece = Brique | Mur | Portail | Bonus;
 export type TypePiece = Piece["type"];
 
 // ───────────────────────── Tableaux et contenu ─────────────────────────
@@ -91,6 +94,7 @@ export interface Tableau {
  *   12   12a     brique simple de 12 PV, carrée ou triangulaire
  *   #    #a      mur carré ou triangulaire
  *   P1   P2      portail de la paire 0 ou 1
+ *   +            bonus (tests seulement : aucun tableau n'en contient)
  *   B12>         blindée ; signe = face protégée
  *   S8   S8c     soigneuse
  *   M6v  M6av    marcheuse ; signe = cap
@@ -133,7 +137,9 @@ export interface ApiContenu {
 
 // ───────────────────────── État d'une partie ─────────────────────────
 
-export type Mode = "campagne" | "defi" | "infini";
+export type Mode = "campagne" | "defi" | "infini" | "avalanche";
+/** Tirs illimités, tout descend d'une rangée par tour. Avalanche : le nombre de billes grandit avec les bonus ramassés. */
+export type ModeSansFin = "infini" | "avalanche";
 
 /** Cumuls depuis le début de la partie. */
 export interface Compteurs {
@@ -154,10 +160,11 @@ export interface EtatInfini {
 /** Sérialisable en JSON sans perte : c'est lui, tel quel, qui est sauvegardé. */
 export interface EtatPartie {
   readonly mode: Mode;
-  /** null en infini. */
+  /** null sans fin (infini, avalanche). */
   readonly tableau: IdTableau | null;
+  /** Billes du prochain tir. Constant, sauf en avalanche : + 1 par bonus ramassé, BILLES_MAX au plus. */
   readonly billes: number;
-  /** null en infini (illimités). */
+  /** null sans fin (illimités). */
   readonly tirsRestants: number | null;
   readonly tirsJoues: number;
   /** Abscisse du point de tir. */
@@ -165,7 +172,7 @@ export interface EtatPartie {
   /** Triées par rangee puis colonne. */
   readonly pieces: readonly Piece[];
   readonly compteurs: Compteurs;
-  /** Non null si et seulement si mode = "infini". */
+  /** Non null si et seulement si mode = "infini" ou "avalanche". */
   readonly infini: EtatInfini | null;
   readonly issue: Issue;
 }
@@ -205,6 +212,8 @@ export type CibleContact = "brique" | "blindage" | "mur" | "bord";
 export type Evenement =
   | EvenementContact
   | { readonly type: "portail"; readonly t: number; readonly bille: number; readonly entree: IdPiece; readonly sortie: IdPiece }
+  /** Première bille à toucher ce bonus : elle le ramasse et poursuit sa route. x, y = centre de la bille. */
+  | { readonly type: "bonus"; readonly t: number; readonly bille: number; readonly piece: IdPiece; readonly x: number; readonly y: number }
   /** Bille piégée : à partir d'ici elle tombe droit sans rien toucher. */
   | { readonly type: "chute"; readonly t: number; readonly bille: number; readonly x: number; readonly y: number; readonly motif: "contacts" | "duree" }
   /** premiere = cette bille fixe le prochain point de tir. */
@@ -254,7 +263,7 @@ export interface PhaseBriques {
   readonly deplacements: readonly { readonly piece: IdPiece; readonly de: Case; readonly vers: Case }[];
   /** Étape 3. Marcheuses bloquées : elles restent sur place et prennent ce cap. */
   readonly demiTours: readonly { readonly piece: IdPiece; readonly vers: Cote }[];
-  /** Étape 4. null hors infini. Toutes les pièces non effacées descendent d'une rangée. */
+  /** Étape 4. null en campagne et au défi. Toutes les pièces non effacées descendent d'une rangée. */
   readonly descente: { readonly effacees: readonly IdPiece[]; readonly entrees: readonly Piece[] } | null;
   /** Étape 5. Briques en rangee ≥ 9 après la phase. Prévision : danger, rangée rouge. Phase réelle : défaite. */
   readonly surLigne: readonly IdPiece[];
@@ -286,6 +295,8 @@ export interface ApiMoteur {
   creerPartie(tableau: Tableau, mode: "campagne" | "defi"): EtatPartie;
   /** Vague 0, 3 rangées déjà en place. La graine est fournie par l'interface. */
   creerInfini(graine: Graine): EtatPartie;
+  /** Vague 0, 3 rangées en place, une seule bille de plus par bonus ramassé. */
+  creerAvalanche(graine: Graine): EtatPartie;
   /** Joue une volée puis la phase des briques. Lève une erreur si la partie est finie ou l'angle hors de 0 à 320. */
   jouerTour(etat: EtatPartie, angle: IndiceAngle): ResultatTour;
   /** Résultat exact de la prochaine phase si la volée ne touchait rien. null si partie finie ou dernier tir (aucune phase ensuite). */
@@ -367,6 +378,8 @@ export interface Sauvegarde {
     readonly historique: Readonly<Record<string, "reussi" | "rate">>;
   };
   readonly infini: { readonly record: number; readonly parties: number };
+  /** Absent des sauvegardes d'avant la version 1.2 : lu comme « jamais joué ». */
+  readonly avalanche: { readonly record: number; readonly parties: number };
   /** Une partie suspendue par mode, au plus. */
   readonly parties: Readonly<Record<Mode, PartieSuspendue | null>>;
 }

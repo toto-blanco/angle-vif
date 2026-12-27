@@ -29,15 +29,15 @@ export function mesurerJoueur(partie: Partie, profil: ProfilJoueur, parties: num
   return { parties, gagnees, resultatTypique: gagnees ? tirs / gagnees : 0, echec: (100 * (parties - gagnees)) / parties };
 }
 
-/** Vagues survécues par la Référence dans une partie infinie. */
-export function jouerInfini(depart: EtatPartie, graine: number): number {
-  const partie = commencer(depart);
+/** Vagues survécues par la Référence dans une partie sans fin, et billes à l'arrivée. */
+export function jouerSansFin(depart: EtatPartie, graine: number, valeurBonus?: number): { readonly vagues: number; readonly billes: number } {
+  const partie = commencer(depart, valeurBonus);
   const hasard = creerHasard(graine);
   let n = partie.racine;
   while (!n.fin && n.vague < VAGUES_MAX) {
     n = jouer(partie, n, borner(choisirReference(partie, n, hasard) + erreurDe(REFERENCE, hasard)));
   }
-  return n.vague;
+  return { vagues: n.vague, billes: n.billes };
 }
 
 /** Suite d'angles sans erreur qui gagne : celle de l'Expert, sinon une recherche en faisceau. null si rien ne gagne. */

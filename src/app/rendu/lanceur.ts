@@ -1,5 +1,5 @@
 /** Lanceur et rapporteur d'angle : l'instrument de la visée, sous le sol. */
-import { SOL } from "../../constantes.ts";
+import { BILLES_MAX, SOL } from "../../constantes.ts";
 import type { IndiceAngle } from "../../contrat.d.ts";
 import { FOND, melanger } from "../couleurs.ts";
 import { versX, versY } from "./geometrie.ts";
@@ -85,7 +85,7 @@ export function dessinerLanceur(
     ctx.fillText(TEXTES_BILLES[billes] ?? "", cx, cy + c * 0.86);
   }
 }
-const TEXTES_BILLES: readonly string[] = Array.from({ length: 100 }, (_, i) => `×${i}`);
+const TEXTES_BILLES: readonly string[] = Array.from({ length: BILLES_MAX + 1 }, (_, i) => `×${i}`);
 
 /** Aiguille et lecture de l'angle pendant la visée. */
 export function dessinerAiguille(ctx: Pinceau, g: Geometrie, tirX: number, accent: string, angle: IndiceAngle): void {

@@ -1,12 +1,10 @@
 /** Lecture d'une volée calculée d'avance : un curseur par bille dans son trajet. Aucune allocation par image. */
-import { ACCELERATIONS, FACTEUR_DOIGT, RAYON, VITESSE } from "../../constantes.ts";
+import { ACCELERATIONS, BILLES_MAX, FACTEUR_DOIGT, RAYON, VITESSE } from "../../constantes.ts";
 import type { Evenement, Volee } from "../../contrat.d.ts";
 import { versX, versY } from "./geometrie.ts";
 import type { Geometrie } from "./geometrie.ts";
 import type { Pinceau } from "./neon.ts";
 import type { Sprites } from "./sprites.ts";
-
-const BILLES_MAX = 64;
 
 /** Cases parcourues par seconde à l'instant simulé t. */
 export function facteur(t: number, rapide: boolean): number {
@@ -105,10 +103,12 @@ export class LecteurVolee {
   }
 }
 
-/** Cinq passes superposées : la traînée s'affine et pâlit sans marche visible. */
-const PASSES_LONGUEUR: readonly number[] = [1, 0.8, 0.6, 0.42, 0.24];
-const PASSES_ALPHA: readonly number[] = [0.07, 0.08, 0.1, 0.13, 0.18];
-const PASSES_LARGEUR: readonly number[] = [0.24, 0.38, 0.52, 0.66, 0.8];
+/** Passes superposées, [longueur, opacité, largeur] : la traînée s'affine et pâlit sans marche visible. */
+type Passes = readonly (readonly [number, number, number])[];
+const TRAINEE_FINE: Passes = [[1, 0.07, 0.24], [0.8, 0.08, 0.38], [0.6, 0.1, 0.52], [0.42, 0.13, 0.66], [0.24, 0.18, 0.8]];
+/** Au-delà de 32 billes (avalanche), les traînées se confondent : deux passes suffisent et coûtent moitié moins. */
+const TRAINEE_SIMPLE: Passes = [[0.8, 0.14, 0.34], [0.35, 0.24, 0.7]];
+const BILLES_TRAINEE_FINE = 32;
 
 /** vitesse = facteur en cours, qui allonge les traînées ; 0 : sans traînée. */
 export function dessinerBilles(ctx: Pinceau, g: Geometrie, lecteur: LecteurVolee, s: Sprites, accent: string, vitesse: number): void {
@@ -119,11 +119,11 @@ export function dessinerBilles(ctx: Pinceau, g: Geometrie, lecteur: LecteurVolee
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.strokeStyle = accent;
-    for (let passe = 0; passe < PASSES_LONGUEUR.length; passe++) {
+    for (const [part, opacite, largeur] of n > BILLES_TRAINEE_FINE ? TRAINEE_SIMPLE : TRAINEE_FINE) {
       ctx.beginPath();
-      for (let b = 0; b < n; b++) if (lecteur.lire(b)) lecteur.tracerTrainee(ctx, g, b, longueur * PASSES_LONGUEUR[passe]!);
-      ctx.globalAlpha = PASSES_ALPHA[passe]!;
-      ctx.lineWidth = RAYON * 2 * g.cellule * PASSES_LARGEUR[passe]!;
+      for (let b = 0; b < n; b++) if (lecteur.lire(b)) lecteur.tracerTrainee(ctx, g, b, longueur * part);
+      ctx.globalAlpha = opacite;
+      ctx.lineWidth = RAYON * 2 * g.cellule * largeur;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

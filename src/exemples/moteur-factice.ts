@@ -26,6 +26,7 @@ export const moteur: ApiMoteur = {
       { type: "simple", id: 902, colonne: 4, rangee: 0, pv: 9, pvMax: 9, forme: "bg" },
     ] },
   }),
+  creerAvalanche: (graine) => ({ ...moteur.creerInfini(graine), mode: "avalanche" }),
   jouerTour: () => tourExemple,
   prochainCoup: (etat) => (etat.tableau === etatExemple.tableau ? tourExemple.phase : phaseVide(etat)),
   apercu: (etat, angle) => {

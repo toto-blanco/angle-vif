@@ -114,7 +114,7 @@ export function examiner(pieces: readonly Piece[], billes: number, presse: boole
 export function sansNouveaute(pieces: readonly Piece[], nouveaute: Nouveaute): Piece[] {
   return pieces.flatMap((p): Piece[] => {
     switch (nouveaute) {
-      case "triangle": return p.type === "portail" || p.forme === "carre" ? [p] : [{ ...p, forme: "carre" } as Piece];
+      case "triangle": return p.type === "portail" || p.type === "bonus" || p.forme === "carre" ? [p] : [{ ...p, forme: "carre" } as Piece];
       case "mur": case "portail": return p.type === nouveaute ? [] : [p];
       default:
         return p.type === nouveaute

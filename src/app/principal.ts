@@ -1,5 +1,5 @@
 /** Point d'entrée : charge la sauvegarde, relie les écrans, écoute le téléphone. */
-import type { Cran, IdTableau, Mode, Monde, Nouveaute, Sauvegarde } from "../contrat.d.ts";
+import type { Cran, IdTableau, Mode, ModeSansFin, Monde, Nouveaute, Sauvegarde } from "../contrat.d.ts";
 import type { Application, Ecran } from "./application.ts";
 import { contenu, moteur } from "./branchement.ts";
 import { FOND, melanger } from "./couleurs.ts";
@@ -14,7 +14,7 @@ import type { Fiche } from "./jeu/fiche.ts";
 import { Jeu } from "./jeu/jeu.ts";
 import { frontiere, idCampagne, reperes } from "./partie/progression.ts";
 import { ecrireSauvegarde, lireSauvegarde } from "./partie/sauvegarde.ts";
-import { dateLocale, etatDefi, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, rangerFin, recommencer } from "./partie/session.ts";
+import { dateLocale, etatDefi, marquerVues, ouvrirDefi, ouvrirSansFin, ouvrirTableau, rangerFin, recommencer } from "./partie/session.ts";
 import { magasin, signalerEnJeu, Vibrations } from "./pont.ts";
 import { Sons } from "./sons.ts";
 import { dateEnClair, FINE } from "./textes.ts";
@@ -45,7 +45,7 @@ class AngleVif implements Application {
   demarrer(): void {
     const s = this.sauvegarde;
     // Premier lancement : droit au premier tableau, y compris si l'application a été quittée avant le premier tir.
-    if (s.premiersEssais.length === 0 && Object.keys(s.resultats).length === 0 && s.infini.parties === 0 && !s.defi.courant) {
+    if (s.premiersEssais.length === 0 && Object.keys(s.resultats).length === 0 && s.infini.parties + s.avalanche.parties === 0 && !s.defi.courant) {
       this.jouerTableau(idCampagne(0, 1, 1));
     } else this.aller("accueil");
   }
@@ -118,11 +118,11 @@ class AngleVif implements Application {
     else this.jouerTableau(id);
   }
 
-  jouerInfini(nouvelle: boolean): void {
-    if (!nouvelle && this.finInedite("infini")) return this.montrerJeu("infini");
+  jouerSansFin(mode: ModeSansFin, nouvelle: boolean): void {
+    if (!nouvelle && this.finInedite(mode)) return this.montrerJeu(mode);
     const graine = Math.floor(Math.random() * 2 ** 32);
-    this.enregistrer(ouvrirInfini(this.sauvegarde, moteur, graine, nouvelle));
-    this.montrerJeu("infini");
+    this.enregistrer(ouvrirSansFin(this.sauvegarde, moteur, mode, graine, nouvelle));
+    this.montrerJeu(mode);
   }
 
   /** Fige le défi du jour. « change » : ce n'est plus celui d'avant ; « avis » : à dire, car un défi commencé est perdu. */

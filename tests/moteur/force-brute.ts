@@ -50,6 +50,7 @@ export function voleeBrute(etat: EtatPartie, angle: number): ResultatBrut {
   const obstacles = new Set<Obstacle>();
   const portails: Portail[] = [];
   for (const p of etat.pieces) {
+    if (p.type === "bonus") continue; // traversé sans effet sur le trajet
     if (p.type === "portail") { portails.push(p); continue; }
     obstacles.add({
       id: p.id, colonne: p.colonne, rangee: p.rangee, pv: p.type === "mur" ? 0 : p.pv, mur: p.type === "mur",

@@ -13,6 +13,8 @@ export const COULEUR_PIECE: Readonly<Record<TypePiece, string>> = {
   blindee: "#22D3EE",
   soigneuse: "#3DF07A",
   marcheuse: "#FF8A1F",
+  /** Clair comme les billes : c'en est une de plus. */
+  bonus: "#EAF0FF",
 };
 
 /** Jamais une couleur de brique du monde concerné : le cadre et les pièces ne doivent pas se confondre. */
@@ -25,8 +27,11 @@ export const ACCENT_MONDE: Readonly<Record<Monde, string>> = {
   6: "#FFE6C7",
 };
 export const ACCENT_INFINI = "#BFD4FF";
+/** Vert libre dans ce mode : il n'a pas de soigneuse. */
+export const ACCENT_AVALANCHE = "#9DFF5C";
 
 export function accentDe(mode: Mode, monde: Monde | null): string {
+  if (mode === "avalanche") return ACCENT_AVALANCHE;
   return mode === "infini" || monde === null ? ACCENT_INFINI : ACCENT_MONDE[monde];
 }
 

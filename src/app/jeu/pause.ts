@@ -7,6 +7,7 @@ import { interrupteur } from "../ecrans/communs.ts";
 import { contexte } from "../rendu/neon.ts";
 import { dessinerPiece, vueDe } from "../rendu/pieces.ts";
 import { Sprites } from "../rendu/sprites.ts";
+import { estSansFin } from "../partie/session.ts";
 import { NOM_PIECE } from "../textes.ts";
 
 export interface ActionsPause {
@@ -35,7 +36,7 @@ export function feuillePause(app: Application, a: ActionsPause): HTMLElement {
       interrupteur("Vibrations", r.vibrations, (v) => a.regler("vibrations", v))),
     a.note ? h("p", { classe: "note", texte: a.note }) : null,
     h("div", { classe: "paire" },
-      a.recommencer ? bouton(a.mode === "infini" ? "Nouvelle partie" : "Recommencer", a.recommencer) : null,
+      a.recommencer ? bouton(estSansFin(a.mode) ? "Nouvelle partie" : "Recommencer", a.recommencer) : null,
       bouton("Quitter", a.quitter)),
     bouton("Reprendre", a.reprendre, "plein"));
 }

@@ -7,6 +7,7 @@ import { moteur } from "../moteur/index.ts";
 export function nouveautesDe(pieces: readonly Piece[]): Nouveaute[] {
   const presentes = new Set<Nouveaute>();
   for (const p of pieces) {
+    if (p.type === "bonus") continue; // propre à l'avalanche, jamais dans un tableau
     if (p.type !== "portail" && p.forme !== "carre") presentes.add("triangle");
     if (p.type !== "simple") presentes.add(p.type);
   }
