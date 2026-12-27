@@ -5,7 +5,7 @@ import type { EtatPartie, IdTableau, Mode, Sauvegarde } from "../../src/contrat.
 import { lacher } from "../../src/app/partie/session.ts";
 import { texteCause, texteCompteurs } from "../../src/app/textes.ts";
 import {
-  avancee, avecInfini, avecTableau, cible, contenu, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PAGE, PETIT, Telephone, tirer, viser,
+  avancee, avecInfini, avecTableau, cible, contenu, Doigt, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PAGE, PETIT, Telephone, tirer, viser,
 } from "./aides.ts";
 import type { Navigateur, Page } from "./aides.ts";
 
@@ -478,5 +478,43 @@ test("avalanche : « +1 » ramassé en vol, billes et vagues comptées, défaite
     assert.deepEqual([s.parties.avalanche!.etat.billes, s.avalanche.record, s.infini], [10, e.infini!.vague, { record: 23, parties: 7 }]);
   } finally {
     await telephone.tuer();
+  }
+});
+
+test("logo de production : à l'ouverture seulement, bref, fermé d'un toucher sans rien presser dessous", async () => {
+  const c = await ouvrirContexte(navigateur, { sauvegarde: avecTableau(avancee(2), "c0.2.6") });
+  const absent = (page: Page): Promise<boolean> => page.evaluate(() => document.querySelector(".lancement") === null);
+  const ouvrir = async (): Promise<Page> => {
+    const page = await c.newPage();
+    page.on("pageerror", (e) => { throw e; });
+    await page.goto(`${PAGE}#lancement`);
+    await page.waitForSelector(".lancement.pret");
+    return page;
+  };
+  try {
+    let page = await ouvrir();
+    const debut = Date.now();
+    assert.ok(await page.evaluate(() => document.querySelector<HTMLImageElement>(".lancement img")!.naturalWidth === 1000));
+    await page.waitForFunction("document.querySelector('.lancement') === null");
+    assert.ok(Date.now() - debut < 2200, `${Date.now() - debut} ms`);
+    assert.equal(await page.isVisible(".accueil"), true);
+    // Retour d'arrière-plan : pas de second logo.
+    await page.evaluate(() => { window.surPause!(); window.surReprise!(); });
+    assert.equal(await absent(page), true);
+    await page.close();
+
+    // Toucher là où se trouve « Continuer », sous le logo.
+    page = await ouvrir();
+    const doigt = await Doigt.sur(page);
+    const place = await page.evaluate(() => { const r = document.querySelector(".menu .bouton")!.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await doigt.poser(place.x, place.y);
+    await doigt.lever();
+    await page.waitForTimeout(400);
+    assert.deepEqual([await absent(page), await page.isVisible(".accueil")], [true, true], "le toucher ferme le logo, sans lancer la partie");
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    await page.close();
+  } finally {
+    await c.close();
   }
 });

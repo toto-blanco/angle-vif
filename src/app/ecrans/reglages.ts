@@ -1,6 +1,7 @@
 import type { Application } from "../application.ts";
 import { contenu, moteur } from "../branchement.ts";
 import { bouton, h } from "../dom.ts";
+import { imageLogo, PRODUCTION } from "../lancement.ts";
 import { accorder, FINE, NB } from "../textes.ts";
 import { barre, interrupteur } from "./communs.ts";
 
@@ -31,6 +32,7 @@ export function ecranReglages(app: Application): HTMLElement {
       h("h2", { texte: "Contenu" }),
       h("p", { classe: "doux", texte: "Rejoue la solution de chaque tableau sur ce téléphone, pour confirmer que tous peuvent être gagnés." }),
       verifier, bilan),
+    h("div", { classe: "production" }, imageLogo(), h("p", { classe: "doux" }, "Un jeu", h("br"), PRODUCTION)),
     h("p", { classe: "mentions" },
       `Angle vif${NB}${__VERSION__}, moteur ${moteur.version}, tableaux ${contenu.signature}.`, h("br"),
       "Hors ligne, sans publicité ni traceur.", h("br"),

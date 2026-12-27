@@ -1,6 +1,6 @@
 # Licences des éléments embarqués
 
-L'application n'embarque qu'un élément tiers : une police. Tout le reste (code, dessins, sons, tableaux) a été produit pour le projet.
+L'application n'embarque qu'un élément tiers : une police. Le logo « Total Bancal Games » (`docs/logo-total-bancal-games.png`) est fourni par toto blanco. Tout le reste (code, dessins, sons, tableaux) a été produit pour le projet.
 
 ## « Vif Texte », dérivée de Saira Semi Condensed
 

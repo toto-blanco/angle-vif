@@ -1,0 +1,12 @@
+/* Logo de production à l'ouverture. Même fond que la fenêtre Android : pas d'éclair de couleur avant le jeu. */
+.lancement { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #05060f; touch-action: none; transition: opacity 0.26s ease-in; }
+.lancement .logo { width: min(90vw, 460px); opacity: 0; transform: scale(0.94); }
+.lancement.pret .logo { opacity: 1; transform: none; transition: opacity 0.16s ease-out, transform 0.42s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.lancement.parti { opacity: 0; pointer-events: none; }
+.au-lancement .amorcage .mot { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .lancement .logo { transform: none; } }
+
+.logo { display: block; }
+.production { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 20px; }
+.production .logo { width: 132px; flex: none; }
+.production + .mentions { margin-top: 0; }

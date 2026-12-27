@@ -17,7 +17,7 @@ if (!version) throw new Error("VERSION absente de android/projet.conf");
 
 const commun = { bundle: true, write: false, minify: true, target: "chrome90", charset: "utf8", logLevel: "warning" };
 const [script, style, page] = await Promise.all([
-  build({ ...commun, entryPoints: [`${racine}src/app/principal.ts`], format: "iife", define: { __ESSAI__: String(essai), __VERSION__: JSON.stringify(version) } }),
+  build({ ...commun, entryPoints: [`${racine}src/app/principal.ts`], format: "iife", loader: { ".webp": "dataurl" }, define: { __ESSAI__: String(essai), __VERSION__: JSON.stringify(version) } }),
   // Une image ou une police oubliée fait échouer la construction au lieu de manquer sur le téléphone.
   build({ ...commun, entryPoints: [`${racine}src/app/styles.css`], loader: { ".woff2": "dataurl", ".svg": "dataurl" } }),
   readFile(`${racine}src/app/index.html`, "utf8"),

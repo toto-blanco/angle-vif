@@ -17,6 +17,7 @@ import { ecrireSauvegarde, lireSauvegarde } from "./partie/sauvegarde.ts";
 import { dateLocale, etatDefi, marquerVues, ouvrirDefi, ouvrirSansFin, ouvrirTableau, rangerFin, recommencer } from "./partie/session.ts";
 import { magasin, signalerEnJeu, Vibrations } from "./pont.ts";
 import { Sons } from "./sons.ts";
+import { montrerLancement } from "./lancement.ts";
 import { dateEnClair, FINE } from "./textes.ts";
 import { garderLesBoutons } from "./toucher.ts";
 
@@ -216,5 +217,7 @@ function lancer(): void {
   app.demarrer();
 }
 
+// Les tests ouvrent la page des centaines de fois : le logo n'y paraît que sur demande.
+if (!__ESSAI__ || location.hash === "#lancement") montrerLancement();
 // Les nombres sont dessinés dans des canevas : la police embarquée doit être prête avant le premier dessin.
 Promise.all([document.fonts.load("700 20px 'Vif Texte'"), document.fonts.load("500 20px 'Vif Texte'")]).then(lancer, lancer);

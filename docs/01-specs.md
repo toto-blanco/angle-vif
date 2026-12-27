@@ -114,6 +114,7 @@ Cible par monde : celle du premier tableau, + 5 points au cran 1, + 10 au cran 2
 
 ## 6. Écrans
 
+- **Ouverture à froid :** logo « Total Bancal Games » (production fictive du joueur), 1,5 s au plus, fermé d'un toucher ; jamais au retour d'arrière-plan. Repris en bas des Réglages, au-dessus du numéro de version.
 - **Premier lancement :** droit au tableau 1-1, avec « Glisse, vise, relâche ».
 - **Accueil :** Continuer, Campagne (cran, mondes, tableaux), Infini, Avalanche, Défi du jour, Statistiques, Réglages.
 - **Jeu :** tirs et billes en haut, bande de tir en bas, pause.
