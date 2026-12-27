@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 1.3.1 (27 décembre 2026)
+
+- Nouvelle icône.
+
 ## 1.3.0 (27 décembre 2026)
 
 - Logo Total Bancal Games à l'ouverture et dans les Réglages.

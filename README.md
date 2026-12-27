@@ -1,6 +1,8 @@
-<p align="center"><img src="docs/banniere.webp" alt="Total Bancal Games" width="320"></p>
+<p align="center"><img src="docs/vignette.webp" alt="Angle vif" width="320"></p>
 
 # Angle vif
+
+Un jeu **Total Bancal Games**.
 
 Casse-briques pour Android où chaque tir compte : d'abord un puzzle immobile, puis des briques qui s'animent en annonçant leur prochain coup.
 Hors ligne, sans publicité, sans traceur, une seule permission (vibration).
