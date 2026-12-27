@@ -1,11 +1,28 @@
+<p align="center"><img src="docs/banniere.webp" alt="Total Bancal Games" width="320"></p>
+
 # Angle vif
 
-Casse-briques à tirs comptés pour Android : hors ligne, sans publicité, sans traceur, une seule permission (vibration).
+Casse-briques pour Android où chaque tir compte : d'abord un puzzle immobile, puis des briques qui s'animent en annonçant leur prochain coup.
+Hors ligne, sans publicité, sans traceur, une seule permission (vibration).
+
+![Accueil, visée, briques soigneuses et mode Avalanche](docs/apercu.webp)
+
+- **Campagne :** 6 mondes de 10 tableaux, puis deux crans plus durs. Les 360 tableaux embarqués, défis compris, ont chacun une solution vérifiée.
+- **Infini :** 20 billes, tirs illimités, tout descend.
+- **Avalanche :** des « +1 » à attraper pour gagner des billes, face à des briques de plus en plus résistantes.
+- **Défi du jour :** un tableau, un seul essai.
 
 ## Installer
 
-Copier `angle-vif.apk` sur le téléphone, l'ouvrir, autoriser l'application qui l'ouvre à installer des applis inconnues.
 Android 8 ou plus récent.
+
+1. Télécharger `angle-vif.apk` depuis la [dernière version](https://github.com/toto-blanco/angle-vif/releases/latest).
+2. L'ouvrir et autoriser l'installation depuis cette source.
+
+**Mises à jour :** installer le nouvel APK par-dessus l'ancien, sans désinstaller, sinon la progression est perdue.
+Pour être prévenu, ajouter `https://github.com/toto-blanco/angle-vif` dans [Obtainium](https://f-droid.org/packages/dev.imranr.obtainium.fdroid/).
+
+Le détail de chaque version est dans [NOUVEAUTES.md](NOUVEAUTES.md).
 
 ## Organisation
 
@@ -31,8 +48,10 @@ npm run construire && bash android/fabriquer.sh   # → livraison/angle-vif.apk
 
 Pour une mise à jour, augmenter `CODE` et `VERSION` dans `android/projet.conf`.
 
-**Clé de signature :** `android/signature.jks` et `android/signature.mdp` ne sont pas sous git. Il faut les garder :
-sans eux, Android refusera une nouvelle version par-dessus l'ancienne, et désinstaller efface la progression.
+**Clé de signature :** `android/signature.jks` et `android/signature.mdp` ne sont pas dans ce dépôt et ne doivent jamais y entrer.
+Le script en crée une nouvelle s'ils manquent, mais un APK signé avec une autre clé ne s'installe pas par-dessus la version publiée.
+Empreinte SHA-256 du certificat des versions publiées :
+`e7fe036fd834dde9feb62a1bce8858139735680189d23b29f8b9c4427231b4dd`
 
 ## Tests
 

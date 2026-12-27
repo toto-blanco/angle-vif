@@ -1,0 +1,17 @@
+# Nouveautés
+
+## 1.3.0 (27 décembre 2026)
+
+- Logo Total Bancal Games à l'ouverture et dans les Réglages.
+
+## 1.2.0 (27 décembre 2026)
+
+- Nouveau mode Avalanche : tirs illimités, « +1 » à attraper pour gagner des billes, briques de plus en plus résistantes.
+
+## 1.1.0 (27 décembre 2026)
+
+- Bouton haut-parleur sur l'accueil et pendant la partie.
+
+## 1.0.0 (27 décembre 2026)
+
+- Première version : campagne de 6 mondes et 2 crans, mode Infini, défi du jour.
