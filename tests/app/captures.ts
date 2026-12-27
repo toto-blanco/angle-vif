@@ -119,10 +119,10 @@ const prises: Prise[] = [
   { nom: "60-statistiques", sauvegarde: avecHistorique(avancee(5)), mener: async (p) => { await p.click(bouton("Statistiques")); await p.waitForTimeout(150); } },
   { nom: "61-statistiques-vides", sauvegarde: { ...avancee(1), premiersEssais: [], infini: { record: 0, parties: 0 } }, mener: async (p) => { await p.click(bouton("Statistiques")); await p.waitForTimeout(150); } },
   { nom: "62-reglages", sauvegarde: avancee(2), mener: async (p) => { await p.click(bouton("Réglages")); await p.waitForTimeout(150); } },
-  { nom: "70-pause", sauvegarde: auMonde(6), mener: async (p, t) => { await continuer(p, t); await p.click(".entete button"); await p.waitForTimeout(250); } },
+  { nom: "70-pause", sauvegarde: auMonde(6), mener: async (p, t) => { await continuer(p, t); await p.click('.entete [aria-label="Pause"]'); await p.waitForTimeout(250); } },
   ...(["triangle", "mur", "portail", "blindee", "soigneuse", "marcheuse"] as const).map((n, i): Prise => ({
     nom: `8${i + 1}-fiche-${n}`, sauvegarde: auMonde(6),
-    mener: async (p, t) => { await continuer(p, t); await p.click(".entete button"); await p.click(`.pieces-connues button:nth-child(${i + 1})`); await p.waitForTimeout(1500); },
+    mener: async (p, t) => { await continuer(p, t); await p.click('.entete [aria-label="Pause"]'); await p.click(`.pieces-connues button:nth-child(${i + 1})`); await p.waitForTimeout(1500); },
   })),
 ];
 

@@ -1,6 +1,7 @@
 import type { Application } from "../application.ts";
 import { ACCENT_MONDE, COULEUR_PIECE } from "../couleurs.ts";
 import { bouton, h } from "../dom.ts";
+import { boutonSon } from "./communs.ts";
 import { ICONES } from "../icones.ts";
 import { chemin, tube } from "../lettrage.ts";
 import { defiARenouveler, etatDefi } from "../partie/session.ts";
@@ -38,6 +39,7 @@ export function ecranAccueil(app: Application): HTMLElement {
   const amorcage = allumee ? "" : " amorcage";
   allumee = true;
   return h("div", { classe: "ecran accueil" },
+    boutonSon(app),
     h("div", { classe: `enseigne-titre${amorcage}`, svg: enseigne(accent) }),
     h("nav", { classe: "menu" },
       bouton("Continuer", () => app.continuer(id), "plein", tirs === null ? nomComplet(id, plusieurs) : `${nomComplet(id, plusieurs)}, ${accorder(tirs, "tir")}`),

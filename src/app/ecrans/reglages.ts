@@ -32,7 +32,7 @@ export function ecranReglages(app: Application): HTMLElement {
       h("p", { classe: "doux", texte: "Rejoue la solution de chaque tableau sur ce téléphone, pour confirmer que tous peuvent être gagnés." }),
       verifier, bilan),
     h("p", { classe: "mentions" },
-      `Angle vif${NB}1.0, moteur ${moteur.version}, tableaux ${contenu.signature}.`, h("br"),
+      `Angle vif${NB}${__VERSION__}, moteur ${moteur.version}, tableaux ${contenu.signature}.`, h("br"),
       "Hors ligne, sans publicité ni traceur.", h("br"),
       `Caractères${FINE}: dérivés de Saira Semi Condensed, © The Saira Project Authors, licence SIL${NB}OFL${NB}1.1.`),
   );

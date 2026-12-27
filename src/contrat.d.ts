@@ -403,6 +403,8 @@ export interface PontAndroid {
 declare global {
   /** Remplacé à la construction : true avec --essai, false dans l'application livrée. */
   const __ESSAI__: boolean;
+  /** Version de l'application, lue dans android/projet.conf. */
+  const __VERSION__: string;
   interface Window {
     /** Absent dans un navigateur : B se rabat sur localStorage. */
     Android?: PontAndroid;

@@ -1,5 +1,7 @@
 /* ───── Accueil ───── */
 .accueil { justify-content: space-between; gap: 18px; background: radial-gradient(90% 46% at 50% 22%, rgba(79, 123, 255, 0.13), transparent 70%); }
+.accueil .bouton-son { position: absolute; top: calc(8px + var(--haut)); right: 8px; width: 52px; height: 52px; display: grid; place-items: center; color: var(--texte-doux); z-index: 1; }
+.accueil .bouton-son:active { color: var(--accent); }
 .enseigne-titre { flex: 1 1 auto; min-height: 150px; display: flex; align-items: center; justify-content: center; }
 .enseigne-titre svg { width: 100%; max-width: 380px; max-height: 100%; overflow: visible; }
 .enseigne-titre.amorcage .mot { animation: amorce 0.55s linear both; }
@@ -114,3 +116,6 @@
 .verification .bouton { justify-content: center; }
 .bilan-verification { min-height: 24px; font-size: 16px; }
 .mentions { margin-top: auto; font-size: 13px; line-height: 1.5; color: var(--texte-doux); padding-top: 16px; }
+
+/* Écran court : l'enseigne laisse la place au haut-parleur. */
+@media (max-height: 700px) { .enseigne-titre { padding-top: 38px; } }

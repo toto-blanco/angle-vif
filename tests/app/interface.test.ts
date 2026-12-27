@@ -240,7 +240,7 @@ async function parcourir(page: Page, surEcran: (nom: string) => Promise<void>): 
   await page.click(bouton("Continuer"));
   await page.waitForFunction(PRET);
   await surEcran("jeu");
-  await page.click(".entete button");
+  await page.click('.entete [aria-label="Pause"]');
   await surEcran("pause");
   for (let i = 1; i <= 6; i++) {
     await page.click(`.pieces-connues button:nth-child(${i})`);
@@ -371,3 +371,60 @@ async function tirer2(page: Page): Promise<void> {
   await viser(page, FAIRPHONE, "campagne", 3.5, 100);
   await page.mouse.up();
 }
+
+test("le haut-parleur coupe le son d'un toucher, même en pleine volée, d'accord avec la pause", () =>
+  avec({ sauvegarde: avecTableau(avancee(2), "c0.1.6") }, async (page) => {
+    // Compte les notes réellement lancées, et suit l'état du moteur audio.
+    await page.evaluate(() => {
+      const w = window as unknown as { notes: number; audio: AudioContext | null };
+      w.notes = 0;
+      w.audio = null;
+      const creer = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function (this: AudioContext) { w.notes++; w.audio = this; return creer.call(this); };
+    });
+    const notes = (): Promise<number> => page.evaluate(() => (window as unknown as { notes: number }).notes);
+    const reglage = async (): Promise<boolean> => (await lireSauvegardeDe(page)).reglages.sons;
+    const coupes = (zone: string): Promise<boolean> =>
+      page.$$eval(`${zone} .bouton-son`, (e) => e.length === 1 && e[0]!.getAttribute("aria-pressed") === "false");
+
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    await tirer(page, FAIRPHONE, "campagne", 160);
+    await page.waitForFunction("window.notes > 3");
+    await page.click("#jeu .bouton-son"); // en pleine volée
+    assert.equal(await etat(page), "tour", "couper le son ne doit pas interrompre la volée");
+    assert.equal(await coupes("#jeu"), true);
+    assert.equal(await reglage(), false);
+    const n = await notes();
+    await page.waitForFunction("window.audio.state === 'suspended'");
+    await finirTour(page);
+    await tirer(page, FAIRPHONE, "campagne", 120);
+    await finirTour(page);
+    assert.equal(await notes(), n, "aucune note une fois le son coupé");
+
+    // Le réglage de la pause et le haut-parleur restent d'accord.
+    await page.click('#jeu [aria-label="Pause"]');
+    await page.click('#voile .interrupteur:has-text("Sons")');
+    await page.click(bouton("Reprendre"));
+    assert.equal(await coupes("#jeu"), false);
+    await page.click("#jeu .bouton-son");
+  }));
+
+test("son coupé à l'accueil : le choix survit à un arrêt brutal", async () => {
+  const telephone = new Telephone(navigateur, avancee(2));
+  const enMarche = (page: Page): Promise<string | null> => page.evaluate(() => document.querySelector("#menus .bouton-son")!.getAttribute("aria-pressed"));
+  try {
+    let page = await telephone.allumer();
+    assert.equal(await enMarche(page), "true");
+    await page.click("#menus .bouton-son");
+    assert.equal(await enMarche(page), "false");
+    await page.waitForTimeout(100);
+    await telephone.tuer();
+    page = await telephone.allumer();
+    assert.equal(await enMarche(page), "false");
+    await page.click("#menus .bouton-son");
+    assert.equal(await enMarche(page), "true");
+  } finally {
+    await telephone.tuer();
+  }
+});

@@ -5,6 +5,7 @@ import type { Application } from "../application.ts";
 import { moteur } from "../branchement.ts";
 import { accentDe } from "../couleurs.ts";
 import { h } from "../dom.ts";
+import { accorderBoutonSon, boutonSon } from "../ecrans/communs.ts";
 import { ICONES } from "../icones.ts";
 import { lacher } from "../partie/session.ts";
 import { mondeDe, plusieursCrans, reperes } from "../partie/progression.ts";
@@ -30,6 +31,7 @@ export class Jeu {
   private readonly scene: Scene;
   private readonly geste: Geste;
   private readonly entete: HTMLElement;
+  private readonly son: HTMLButtonElement;
   private readonly nombre: HTMLElement;
   private readonly mot: HTMLElement;
   private readonly titre: HTMLElement;
@@ -56,8 +58,10 @@ export class Jeu {
     this.precision = h("span");
     this.consigne = h("p", { classe: "consigne" });
     const pause = h("button", { svg: ICONES.pause, clic: () => this.pause(), attributs: { "aria-label": "Pause" } });
+    this.son = boutonSon(app);
     this.entete = h("header", { classe: "entete" },
-      h("div", { classe: "tirs" }, this.nombre, this.mot), h("div", { classe: "titre" }, this.titre, this.precision), pause);
+      h("div", { classe: "tirs" }, this.nombre, this.mot), h("div", { classe: "titre" }, this.titre, this.precision),
+      h("div", { classe: "commandes" }, this.son, pause));
     this.plateau = h("div", { classe: "plateau" }, this.consigne);
     this.racine.append(this.plateau, this.entete);
     this.scene = new Scene(this.plateau, {
@@ -91,6 +95,7 @@ export class Jeu {
     this.etat = partie.etat;
     this.vagueMenacee = false;
     this.racine.hidden = false;
+    accorderBoutonSon(this.son, this.app);
     this.scene.effetsActifs = this.app.sauvegarde.reglages.effets;
     this.app.teinter(this.habillage(partie.etat).accent);
     this.retirerFin();
@@ -148,6 +153,7 @@ export class Jeu {
       regler: (cle, actif) => {
         this.app.enregistrer({ ...this.app.sauvegarde, reglages: { ...this.app.sauvegarde.reglages, [cle]: actif } });
         if (cle === "sons" && actif) this.app.sons.reveiller();
+        accorderBoutonSon(this.son, this.app);
       },
       fiche: (piece) => this.app.fiche(piece, () => { this.voile.replaceChildren(); this.pause(); }),
     }));

@@ -132,7 +132,7 @@ Un essai commence au premier lâcher. Recommencer ou abandonner ensuite compte c
 - **Identité :** chaque brique est un tube néon dont le contour s'éteint à mesure qu'elle perd ses PV ; PV au centre.
 - **Danger :** rangée 10 rouge pulsée si une brique doit l'atteindre à la prochaine phase. Ligne absente des mondes 1 à 5.
 - **Vibrations :** légère au lâcher et à la casse, double au danger, longue à la défaite.
-- **Sons :** note montante au fil des contacts, timbre par pièce.
+- **Sons :** note montante au fil des contacts, timbre par pièce. Bouton haut-parleur visible sur l'accueil et pendant la partie : un toucher coupe ou remet le son, choix conservé (demande du joueur, 27/12/2026).
 - **Confort :** sons, vibrations, effets désactivables ; 3 éclairs par seconde au plus ; boutons principaux dans le tiers bas.
 
 ## 8. Critères d'acceptation

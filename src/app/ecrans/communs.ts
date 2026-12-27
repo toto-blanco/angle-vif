@@ -1,4 +1,5 @@
 import type { Piece } from "../../contrat.d.ts";
+import type { Application } from "../application.ts";
 import { h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
 import { contexte } from "../rendu/neon.ts";
@@ -22,6 +23,24 @@ export function interrupteur(titre: string, actif: boolean, changer: (actif: boo
     changer(etat);
   });
   return e;
+}
+
+/** Haut-parleur à un seul toucher : même réglage que l'interrupteur « Sons », sans passer par un menu. */
+export function boutonSon(app: Application): HTMLButtonElement {
+  const e = h("button", { classe: "bouton-son", attributs: { "aria-label": "Sons" }, clic: () => {
+    const actifs = !app.sauvegarde.reglages.sons;
+    app.enregistrer({ ...app.sauvegarde, reglages: { ...app.sauvegarde.reglages, sons: actifs } });
+    if (actifs) app.sons.reveiller();
+    accorderBoutonSon(e, app);
+  } });
+  accorderBoutonSon(e, app);
+  return e;
+}
+/** À rappeler si le réglage a pu changer ailleurs (pause, écran Réglages). */
+export function accorderBoutonSon(e: HTMLButtonElement, app: Application): void {
+  const { sons } = app.sauvegarde.reglages;
+  e.setAttribute("aria-pressed", String(sons));
+  e.innerHTML = sons ? ICONES.sonActif : ICONES.sonCoupe;
 }
 
 const jeux = new Map<number, Sprites>();

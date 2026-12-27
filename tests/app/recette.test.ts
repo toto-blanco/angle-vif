@@ -272,7 +272,7 @@ test("M3 : on sait partout à quel cran on joue", () => {
     await page.click(bouton("Continuer"));
     await page.waitForFunction(PRET);
     assert.match(await lire(".entete .titre"), /Cran 1/, "en-tête");
-    await page.click(".entete button");
+    await page.click('.entete [aria-label="Pause"]');
     assert.match(await lire(".feuille h2"), /Cran 1/, "pause");
     await page.click(bouton("Reprendre"));
     await tirer(page, FAIRPHONE, "campagne", angle);
@@ -322,7 +322,7 @@ test("M4 : minuit passé sur l'écran du défi : le bouton prévient au lieu d'o
   await page.waitForFunction(PRET);
   await tirer(page, FAIRPHONE, "defi", 200);
   await finirTour(page);
-  await page.click(".entete button");
+  await page.click('.entete [aria-label="Pause"]');
   await page.click(bouton("Quitter"));
   const veille = (await lireSauvegardeDe(page)).defi.courant!;
   await page.evaluate(() => { (window as unknown as { decalage: number }).decalage = 1; });
@@ -390,7 +390,7 @@ for (const [nom, abimer] of degats) {
         await tirer(page, FAIRPHONE, mode, 200);
         await finirTour(page);
         assert.equal(await joues(page, mode), 1);
-        await page.click(".entete button");
+        await page.click('.entete [aria-label="Pause"]');
         await page.click(bouton("Quitter"));
         await page.evaluate(() => { if (!document.querySelector(".accueil")) window.surRetour!(); });
       }
@@ -463,7 +463,7 @@ test("enJeu : vrai seulement quand on peut jouer", async () => {
     await page.click(bouton("Continuer"));
     await page.waitForFunction(PRET);
     assert.deepEqual(await signaux(), [false, true], "jeu");
-    await page.click(".entete button");
+    await page.click('.entete [aria-label="Pause"]');
     assert.deepEqual(await signaux(), [false, true, false], "pause");
     await page.click(".pieces-connues button");
     await page.click(bouton("Compris"));
