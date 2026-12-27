@@ -94,22 +94,25 @@ const densites = [0, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5];
 export type Journal = Map<string, number>;
 const noter = (journal: Journal | null, raison: string): null => { journal?.set(raison, (journal.get(raison) ?? 0) + 1); return null; };
 
-export function fabriquer(c: Commande, contexte: Contexte, graine: number, journal: Journal | null = null): Fabrique {
+const ESSAIS = 60;
+
+/** null si rien ne convient après de nombreux essais : le générateur le signale au lieu de baisser ses exigences. */
+export function fabriquer(c: Commande, contexte: Contexte, graine: number, journal: Journal | null = null): Fabrique | null {
   const cible = cibleDe(c);
-  for (let essai = 0; ; essai++) {
-    if (essai >= 200) throw new Error(`${c.id} : aucun tableau convenable après ${essai} essais`);
-    const hasard = creerHasard(melanger(graine, essai));
-    const fabrique = tenter(c, contexte, cible, hasard, journal);
+  for (let essai = 0; essai < ESSAIS; essai++) {
+    const fabrique = tenter(c, contexte, cible, creerHasard(melanger(graine, essai)), journal);
     if (fabrique) return fabrique;
   }
+  return null;
 }
 
 function tenter(c: Commande, contexte: Contexte, cible: number, hasard: Hasard, journal: Journal | null): Fabrique | null {
   const recu = recette(c.monde, c.numero, hasard);
   const { billes, tirs } = dotation(c, hasard);
-  // Dans un monde et un cran : jamais deux fois le même dessin, et deux fois au plus le même gabarit.
+  // Dans un monde et un cran : jamais deux fois le même dessin, et deux fois au plus le même gabarit
+  // (trois pour les défis, faits par lots de 15 et joués à des semaines d'écart).
   const permis = motifs.filter((m) => !contexte.motifsDuGroupe.includes(m.nom)
-    && contexte.motifsDuGroupe.filter((nom) => nom.startsWith(`${m.gabarit} `)).length < 2);
+    && contexte.motifsDuGroupe.filter((nom) => nom.startsWith(`${m.gabarit} `)).length < (c.cran === null ? 3 : 2));
   // Ailleurs dans le monde, un dessin déjà vu revient d'autant moins souvent.
   const usages = new Map(permis.map((m) => [m, contexte.motifsDuMonde.filter((nom) => nom === m.nom).length]));
   const piocher = (): Motif => {
@@ -135,7 +138,8 @@ function tenter(c: Commande, contexte: Contexte, cible: number, hasard: Hasard, 
     if (!g) { noter(journal, "composition"); continue; }
     const forme = silhouette(chiffrer(g, 10));
     if (contexte.monde.some((autre) => distance(autre, forme) < DISTANCE_MIN)) { noter(journal, "trop proche"); continue; }
-    const provisoire = (billes * tirs * densites[c.monde]!) / facteurs(g);
+    // Un peu de jeu autour de la densité apprise : elle ne doit pas s'enfermer dans une valeur où plus rien ne passe.
+    const provisoire = ((billes * tirs * densites[c.monde]!) / facteurs(g)) * (0.75 + 0.6 * hasard());
     const defaut = examiner(chiffrer(g, provisoire), billes, true).defaut;
     if (defaut) { noter(journal, defaut); continue; }
     // Les PV changent tout : juger à une échelle proche de la bonne, pas à la provisoire.

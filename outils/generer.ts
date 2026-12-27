@@ -3,6 +3,7 @@
  *   node outils/generer.ts                 reprend là où le cache s'est arrêté
  *   node outils/generer.ts --neuf          repart de zéro
  *   node outils/generer.ts --minutes 20    s'arrête au bout du temps donné (38 par défaut) et liste les manques
+ *   node outils/generer.ts --graine 1      autre tirage pour les tableaux encore absents du cache
  * Deux processus se partagent les mondes : la règle des 40 % de différence se vérifie ainsi sans se concerter.
  */
 import { spawn } from "node:child_process";
@@ -60,7 +61,8 @@ function travailler(mondes: readonly Monde[], echeance: number): void {
       motifsDuMonde: duMonde.map((d) => d.mesure.gabarit),
       motifsDuGroupe: duGroupe.map((d) => d.f.mesure.gabarit),
       derive: duGroupe.reduce((s, d) => s + d.cible - d.f.mesure.echecReference, 0) / Math.max(1, duGroupe.length),
-    }, melanger(GRAINE, hacherTexte(c.id)));
+    }, melanger(GRAINE, hacherTexte(c.id), Number(graineEnPlus)));
+    if (!f) { console.log(`${c.id.padEnd(8)} abandonné : relancer avec une autre graine (--graine 1)`); continue; }
     faits.set(c.id, f);
     ecrire(`${cache}${c.id}.json`, JSON.stringify(f));
     console.log(`${c.id.padEnd(8)} ${f.mesure.gabarit.padEnd(11)} échec ${f.mesure.echecReference} (visé ${cibleDe(c)}), Expert ${f.mesure.succesExpert}, ${((Date.now() - debut) / 1000).toFixed(1)} s`);
@@ -94,7 +96,7 @@ async function diriger(minutes: number): Promise<void> {
   };
   const minuterie = setInterval(surveiller, 15_000);
   await Promise.all(PARTAGE.map((mondes) => new Promise<void>((finir, echouer) => {
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "--travail", mondes.join(","), String(echeance)], { stdio: "inherit" });
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), "--travail", mondes.join(","), String(echeance), "--graine", graineEnPlus], { stdio: "inherit" });
     p.on("exit", (code) => (code === 0 ? finir() : echouer(new Error(`Processus des mondes ${mondes.join(", ")} : code ${code}`))));
   })));
   clearInterval(minuterie);
@@ -103,11 +105,12 @@ async function diriger(minutes: number): Promise<void> {
   if (manques.length > 0) { console.log(`Manquent : ${manques.join(" ")}`); process.exitCode = 1; }
 }
 
+const argument = (nom: string, defaut: string): string => { const i = process.argv.indexOf(nom); return i > 0 ? process.argv[i + 1]! : defaut; };
+const graineEnPlus = argument("--graine", "0");
 const [option, valeur, fin] = process.argv.slice(2);
 mkdirSync(cache, { recursive: true });
 if (option === "--travail") travailler(valeur!.split(",").map(Number) as Monde[], Number(fin));
 else {
   if (process.argv.includes("--neuf") && existsSync(cache)) { rmSync(cache, { recursive: true }); mkdirSync(cache); }
-  const i = process.argv.indexOf("--minutes");
-  await diriger(i > 0 ? Number(process.argv[i + 1]) : 38);
+  await diriger(Number(argument("--minutes", "38")));
 }

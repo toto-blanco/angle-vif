@@ -1,5 +1,5 @@
 /** Lanceur et rapporteur d'angle : l'instrument de la visée, sous le sol. */
-import { RAYON, SOL } from "../../constantes.ts";
+import { SOL } from "../../constantes.ts";
 import type { IndiceAngle } from "../../contrat.d.ts";
 import { FOND, melanger } from "../couleurs.ts";
 import { versX, versY } from "./geometrie.ts";
@@ -122,6 +122,3 @@ function mention(ctx: Pinceau, g: Geometrie, tirX: number, accent: string, texte
   ctx.fillStyle = melanger(accent, "#ffffff", 0.55);
   ctx.fillText(texte, x, y);
 }
-
-/** Traînées et billes en vol se partagent cette largeur. */
-export const largeurBille = (g: Geometrie): number => RAYON * 2 * g.cellule;

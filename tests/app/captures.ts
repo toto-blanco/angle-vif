@@ -45,6 +45,15 @@ function infiniJusque(assez: (e: EtatPartie) => boolean, pas: number): Sauvegard
   }
   throw new Error("Aucune partie infinie ne convient");
 }
+/** Un tir dont l'aperçu traverse un portail avant son premier rebond. */
+function angleParPortail(): number {
+  const etat = moteur.creerPartie(contenu.tableau(tableauDuMonde(3)), "campagne");
+  for (let a = 0; a <= 320; a++) {
+    const t = moteur.apercu(etat, a, 2).trajet;
+    if (t.length > 9 && t[3] === t[6]) return a;
+  }
+  return 163;
+}
 const infiniAvance = (vagues: number): Sauvegarde => infiniJusque((e) => e.infini!.vague >= vagues, 9);
 /** Un tir à plat ne suffira pas : la prochaine descente atteint la ligne. */
 const ligneMenacee = (): Sauvegarde => infiniJusque((e) => e.infini!.vague > 8 && moteur.jouerTour(e, 0).apres.issue.etat === "perdue", 40);
@@ -67,7 +76,7 @@ const prises: Prise[] = [
   { nom: "05-campagne-cran-1", sauvegarde: avancee(2, 1), mener: async (p) => { await p.click(bouton("Campagne")); await p.waitForTimeout(200); } },
   ...([1, 2, 3, 4, 5, 6] as const).map((m): Prise => ({ nom: `1${m}-jeu-monde-${m}`, sauvegarde: auMonde(m), mener: continuer })),
   { nom: "20-visee", sauvegarde: auMonde(1), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 232); await p.waitForTimeout(120); } },
-  { nom: "21-visee-portail", sauvegarde: auMonde(3), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 163); await p.waitForTimeout(120); } },
+  { nom: "21-visee-portail", sauvegarde: auMonde(3), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, angleParPortail()); await p.waitForTimeout(120); } },
   { nom: "22-visee-loupe", sauvegarde: auMonde(4), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 140); await p.mouse.move(t.width * 0.62, t.height * 0.5, { steps: 4 }); await p.waitForTimeout(120); } },
   { nom: "23-annulation", sauvegarde: auMonde(2), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 140); await p.mouse.move(250, t.height - 40, { steps: 4 }); await p.waitForTimeout(120); } },
   { nom: "24-volee", sauvegarde: auMonde(1), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 238); await p.waitForTimeout(1250); } },

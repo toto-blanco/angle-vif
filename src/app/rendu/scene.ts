@@ -2,19 +2,18 @@
  * Une scène = quatre calques et une boucle qui ne tourne que si quelque chose bouge.
  * Sert au jeu comme aux fiches de pièces. Ne connaît ni la sauvegarde ni les sons : elle signale les événements.
  */
-import { BILLES_INFINI, COLONNES, ESPACEMENT, RANGEE_LIGNE, SOL, VITESSE } from "../../constantes.ts";
+import { ESPACEMENT, SOL, VITESSE } from "../../constantes.ts";
 import type { Apercu, EtatPartie, Evenement, IdPiece, IndiceAngle, PhaseBriques, Point, ResultatTour } from "../../contrat.d.ts";
-import { COULEUR_PIECE, DANGER, FOND, melanger, transparent } from "../couleurs.ts";
-import { facteur, LecteurVolee } from "./billes.ts";
-import { dessinerCoup, encadrer } from "./coup.ts";
+import { COULEUR_PIECE, DANGER, FOND, melanger } from "../couleurs.ts";
+import { dessinerBilles, facteur, LecteurVolee } from "./billes.ts";
+import { Calques } from "./calques.ts";
+import { dessinerCoup, dessinerTrajets, encadrer } from "./coup.ts";
 import { Effets } from "./effets.ts";
-import { BORD_LUMIERE, dessinerFond, dessinerLumiere, dessinerOnde, HAUTEUR_LUMIERE, LARGEUR_LUMIERE } from "./fond.ts";
+import { dessinerFond, dessinerLumiere, dessinerOnde } from "./fond.ts";
 import type { Habillage } from "./fond.ts";
 import { calculerGeometrie, versX, versY } from "./geometrie.ts";
 import type { Geometrie } from "./geometrie.ts";
-import { dessinerAiguille, dessinerLanceur, dessinerRapporteur, dessinerVitesse, largeurBille } from "./lanceur.ts";
-import { contexte } from "./neon.ts";
-import type { Pinceau } from "./neon.ts";
+import { dessinerAiguille, dessinerLanceur, dessinerRapporteur, dessinerVitesse } from "./lanceur.ts";
 import { etapesDe, interpoler } from "./phase.ts";
 import type { Etape } from "./phase.ts";
 import { dessinerPiece, vueDe } from "./pieces.ts";
@@ -25,8 +24,6 @@ import { dessinerApercu, dessinerLoupe } from "./visee.ts";
 export interface EcouteurScene {
   evenement?(e: Evenement, t: number): void;
   etape?(e: Etape["type"]): void;
-  /** Billes encore à lancer, à chaque départ. */
-  depart?(restantes: number): void;
 }
 
 interface Visee { readonly angle: IndiceAngle; readonly apercu: Apercu; readonly doigt: Point }
@@ -39,16 +36,7 @@ export class Scene {
   /** Doigt posé : tout va quatre fois plus vite. */
   rapide = false;
   effetsActifs = true;
-  private readonly calques: HTMLElement;
-  private readonly fond: HTMLCanvasElement;
-  private readonly lumiere: HTMLCanvasElement;
-  private readonly pieces: HTMLCanvasElement;
-  private readonly dessus: HTMLCanvasElement;
-  private readonly alerte: HTMLElement;
-  private readonly pFond: Pinceau;
-  private readonly pLumiere: Pinceau;
-  private readonly pPieces: Pinceau;
-  private readonly pDessus: Pinceau;
+  private readonly calques: Calques;
   private readonly ecouteur: EcouteurScene;
   private readonly densiteMax: number;
   private readonly avecInstrument: boolean;
@@ -80,13 +68,13 @@ export class Scene {
   private extinction = -1;
   private surbrillance: ReadonlySet<IdPiece> = new Set();
   private trajetsFin: readonly (readonly Point[])[] = [];
-  private secousse = 0;
   /** Rayon de l'onde de victoire, en cases ; négatif : aucune. */
   private onde = -1;
   private ondeX = 3.5;
   private ondeY = 5;
 
   private image = 0;
+  private preparation = 0;
   private avant = 0;
   private enPause = false;
   private piecesSales = true;
@@ -98,23 +86,7 @@ export class Scene {
     this.ecouteur = ecouteur;
     this.densiteMax = options.densiteMax ?? 3;
     this.avecInstrument = options.instrument ?? true;
-    this.calques = document.createElement("div");
-    this.calques.className = "calques";
-    [this.fond, this.lumiere, this.pieces, this.dessus] = [0, 1, 2, 3].map(() => {
-      const toile = document.createElement("canvas");
-      this.calques.append(toile);
-      return toile;
-    }) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
-    this.alerte = document.createElement("div");
-    this.alerte.className = "alerte-ligne";
-    this.lumiere.after(this.alerte);
-    conteneur.prepend(this.calques);
-    this.lumiere.width = LARGEUR_LUMIERE;
-    this.lumiere.height = HAUTEUR_LUMIERE;
-    this.pFond = contexte(this.fond);
-    this.pLumiere = contexte(this.lumiere);
-    this.pPieces = contexte(this.pieces);
-    this.pDessus = contexte(this.dessus);
+    this.calques = new Calques(conteneur);
   }
 
   get occupee(): boolean {
@@ -129,22 +101,8 @@ export class Scene {
     this.geometrie = g;
     const ratio = window.devicePixelRatio || 1;
     const fine = Math.min(ratio, this.densiteMax);
-    const moyenne = Math.min(ratio, 2);
-    for (const [toile, d] of [[this.fond, moyenne], [this.pieces, fine], [this.dessus, moyenne]] as const) {
-      toile.width = Math.round(g.largeur * d);
-      toile.height = Math.round(g.hauteur * d);
-      contexte(toile).setTransform(toile.width / g.largeur, 0, 0, toile.height / g.hauteur, 0, 0);
-    }
+    this.calques.dimensionner(g, fine, Math.min(ratio, 2));
     if (this.sprites.cellule !== g.cellule || this.sprites.densite !== fine) this.sprites = new Sprites(g.cellule, fine);
-    const c = g.cellule;
-    // La lumière tombe un peu sous les tubes : ils sont montés devant le panneau, pas dessus.
-    Object.assign(this.lumiere.style, {
-      left: `${g.gauche - BORD_LUMIERE * c}px`, top: `${g.haut - (1 + BORD_LUMIERE) * c + c * 0.16}px`,
-      width: `${(COLONNES + 2 * BORD_LUMIERE) * c}px`, height: `${(HAUTEUR_LUMIERE / LARGEUR_LUMIERE) * (COLONNES + 2 * BORD_LUMIERE) * c}px`,
-    });
-    Object.assign(this.alerte.style, {
-      left: `${g.gauche}px`, top: `${versY(g, RANGEE_LIGNE)}px`, width: `${COLONNES * c}px`, height: `${g.sol - versY(g, RANGEE_LIGNE)}px`,
-    });
     this.toutRedessiner();
   }
 
@@ -170,8 +128,19 @@ export class Scene {
       this.effets.vider();
       this.sprites.alleger();
     }
-    this.alerte.classList.toggle("active", etat.issue.etat === "en-cours" && (coup?.surLigne.length ?? 0) > 0);
+    this.calques.alerter(etat.issue.etat === "en-cours" && (coup?.surLigne.length ?? 0) > 0);
     this.toutRedessiner();
+    if (etat.issue.etat === "en-cours") this.preparer();
+  }
+
+  /** Pendant que le joueur réfléchit : la volée n'aura plus d'image à fabriquer. */
+  private preparer(): void {
+    if (typeof window.requestIdleCallback !== "function") return;
+    if (this.preparation) cancelIdleCallback(this.preparation);
+    this.preparation = requestIdleCallback((loisir) => {
+      if (this.mode !== "repos" || this.enPause) return;
+      if (!this.sprites.preparer(this.vues, () => loisir.timeRemaining() > 2)) this.preparer();
+    });
   }
 
   viser(visee: Visee | null): void {
@@ -195,7 +164,7 @@ export class Scene {
     this.premiereAuSol = null;
     this.restantes = this.lecteur.nombre;
     this.habillage = { ...this.habillage, tirs };
-    this.alerte.classList.remove("active");
+    this.calques.alerter(false);
     this.redessinerFond();
     this.piecesSales = this.dessusSale = true;
     this.demander();
@@ -207,7 +176,7 @@ export class Scene {
     this.trajetsFin = trajets;
     this.extinction = this.effetsActifs ? 0 : DUREE_EXTINCTION;
     this.coup = null;
-    this.alerte.classList.remove("active");
+    this.calques.alerter(false);
     this.redessinerFond();
     this.piecesSales = this.lumiereSale = true;
     this.demander();
@@ -232,8 +201,9 @@ export class Scene {
 
   detruire(): void {
     this.pause();
+    if (this.preparation) cancelIdleCallback(this.preparation);
     this.arreterTour();
-    this.calques.remove();
+    this.calques.detruire();
   }
 
   // ───────────── Interne ─────────────
@@ -257,7 +227,7 @@ export class Scene {
   }
 
   private redessinerFond(): void {
-    dessinerFond(this.pFond, this.geometrie, this.habillage, this.extinction < 0);
+    dessinerFond(this.calques.pFond, this.geometrie, this.habillage, this.extinction < 0);
   }
 
   private demander(): void {
@@ -323,8 +293,7 @@ export class Scene {
       this.dessusSale = true;
       actif = true;
     }
-    this.secouer(dt);
-    return actif || this.secousse > 0;
+    return this.calques.avancer(dt) || actif;
   }
 
   private avancerVolee(dt: number): void {
@@ -338,7 +307,6 @@ export class Scene {
     if (restantes !== this.restantes) {
       this.restantes = restantes;
       this.piecesSales = true;
-      this.ecouteur.depart?.(restantes);
     }
     if (restantes === 0 && this.premiereAuSol !== null && this.lanceurVers !== this.premiereAuSol) this.glisser(this.premiereAuSol);
     if (fini) this.finirVolee();
@@ -417,7 +385,7 @@ export class Scene {
           this.ondeY = vue.y + 0.5;
           if (this.effetsActifs) {
             this.effets.casser(vue.forme, vue.x, vue.y, e.dx, e.dy, COULEUR_PIECE[vue.type]);
-            if (this.secousse <= 0) this.secousse = 1;
+            this.calques.secouer();
           }
         }
       }
@@ -442,14 +410,6 @@ export class Scene {
     this.ecouteur.evenement?.(e, this.lecteur.t);
   }
 
-  private secouer(dt: number): void {
-    if (this.secousse <= 0) return;
-    this.secousse = Math.max(0, this.secousse - dt * 7);
-    const f = this.secousse * this.secousse * 2.6;
-    const phase = this.secousse * 24;
-    this.calques.style.transform = this.secousse > 0 ? `translate(${(Math.sin(phase) * f).toFixed(2)}px,${(Math.cos(phase * 0.8) * f).toFixed(2)}px)` : "";
-  }
-
   private dessiner(): void {
     if (this.lumiereSale) this.dessinerLumiere();
     if (this.piecesSales) this.dessinerPieces();
@@ -458,14 +418,14 @@ export class Scene {
   }
 
   private dessinerLumiere(): void {
-    dessinerLumiere(this.pLumiere, this.vues.filter((v) => !v.cassee && v.type !== "mur").map((v) => ({
+    dessinerLumiere(this.calques.pLumiere, this.vues.filter((v) => !v.cassee && v.type !== "mur").map((v) => ({
       x: v.x, y: v.y, couleur: COULEUR_PIECE[v.type], force: v.intensite * (v.pvMax ? 0.45 + 0.55 * (v.pv / v.pvMax) : 0.6),
     })));
   }
 
   private dessinerPieces(): void {
     const g = this.geometrie;
-    const ctx = this.pPieces;
+    const ctx = this.calques.pPieces;
     ctx.clearRect(0, 0, g.largeur, g.hauteur);
     const eteint = this.extinction >= 0;
     const accent = eteint ? melanger(FOND, this.habillage.accent, 0.35) : this.habillage.accent;
@@ -480,7 +440,7 @@ export class Scene {
         ctx.drawImage(s.bille(accent), versX(g, this.premiereAuSol) - s.cote / 2, versY(g, SOL) - s.cote / 2, s.cote, s.cote);
       }
     }
-    if (eteint) this.dessinerTrajetsFin(ctx);
+    if (eteint) dessinerTrajets(ctx, g, this.trajetsFin);
     else if (this.suivantes.length > 0) {
       ctx.globalAlpha = 0.55;
       for (const v of this.suivantes) dessinerPiece(ctx, this.sprites, v, versX(g, v.x), versY(g, v.y), "complet");
@@ -494,79 +454,25 @@ export class Scene {
     }
   }
 
-  /** Chemin suivi par les briques qui ont atteint la ligne ; il passe sous les pièces. */
-  private dessinerTrajetsFin(ctx: Pinceau): void {
-    const g = this.geometrie;
-    for (const trajet of this.trajetsFin) {
-      ctx.beginPath();
-      trajet.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, versX(g, p.x + 0.5), versY(g, p.y + 0.5)));
-      ctx.setLineDash([6, 5]);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = transparent(DANGER, 0.9);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const depart = trajet[0];
-      if (depart) {
-        ctx.beginPath();
-        ctx.arc(versX(g, depart.x + 0.5), versY(g, depart.y + 0.5), 5, 0, Math.PI * 2);
-        ctx.fillStyle = DANGER;
-        ctx.fill();
-      }
-    }
-  }
-
   private dessinerDessus(): void {
     const g = this.geometrie;
-    const ctx = this.pDessus;
+    const ctx = this.calques.pDessus;
     const accent = this.habillage.accent;
     ctx.clearRect(0, 0, g.largeur, g.hauteur);
     const visee = this.visee;
     if (visee && this.etat) {
       dessinerApercu(ctx, g, this.sprites, visee.apercu, accent, this.parId);
       if (this.avecInstrument) dessinerAiguille(ctx, g, this.etat.tirX, accent, visee.angle);
-      dessinerLoupe(ctx, g, visee.apercu, visee.doigt, accent, [this.fond, this.pieces, this.dessus]);
+      dessinerLoupe(ctx, g, visee.apercu, visee.doigt, accent, this.parId, [this.calques.fond, this.calques.pieces, this.calques.dessus]);
     }
     if (this.mode === "volee") {
-      this.dessinerBilles(ctx, accent);
+      dessinerBilles(ctx, g, this.lecteur, this.sprites, accent, this.effetsActifs ? facteur(this.lecteur.t, this.rapide) : 0);
       if (this.avecInstrument) dessinerVitesse(ctx, g, this.lanceurX, accent, facteur(this.lecteur.t, this.rapide));
     }
     this.effets.dessiner(ctx, g, this.sprites, accent);
     if (this.onde >= 0) dessinerOnde(ctx, g, accent, this.ondeX, this.ondeY, this.onde);
   }
-
-  private dessinerBilles(ctx: Pinceau, accent: string): void {
-    const g = this.geometrie;
-    const lecteur = this.lecteur;
-    const n = Math.min(lecteur.nombre, BILLES_INFINI + 44);
-    if (this.effetsActifs) {
-      const vitesse = facteur(lecteur.t, this.rapide);
-      const longueur = 0.8 + 0.4 * vitesse;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      ctx.strokeStyle = accent;
-      for (let passe = 0; passe < 5; passe++) {
-        ctx.beginPath();
-        for (let b = 0; b < n; b++) if (lecteur.lire(b)) lecteur.tracerTrainee(ctx, g, b, longueur * PASSES_LONGUEUR[passe]!);
-        ctx.globalAlpha = PASSES_ALPHA[passe]!;
-        ctx.lineWidth = largeurBille(g) * PASSES_LARGEUR[passe]!;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-    }
-    const image = this.sprites.bille(accent);
-    const cote = this.sprites.cote;
-    for (let b = 0; b < n; b++) {
-      if (lecteur.lire(b)) ctx.drawImage(image, g.gauche + lecteur.x * g.cellule - cote / 2, g.haut + lecteur.y * g.cellule - cote / 2, cote, cote);
-    }
-  }
 }
-
-/** Cinq passes superposées : la traînée s'affine et pâlit sans marche visible. */
-const PASSES_LONGUEUR: readonly number[] = [1, 0.8, 0.6, 0.42, 0.24];
-const PASSES_ALPHA: readonly number[] = [0.07, 0.08, 0.1, 0.13, 0.18];
-const PASSES_LARGEUR: readonly number[] = [0.24, 0.38, 0.52, 0.66, 0.8];
 
 /** Amorçage d'un tube : un éclat, un creux, puis la pleine lumière. Une seule hésitation, donc jamais de clignotement. */
 function amorcage(u: number): number {

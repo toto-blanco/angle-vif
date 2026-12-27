@@ -8,10 +8,14 @@ import { mondeDe } from "../partie/progression.ts";
 import { accorder, dateEnClair, FINE, MOIS } from "../textes.ts";
 import { barre, miniature } from "./communs.ts";
 
-/** Le défi est déjà figé pour la journée quand cet écran s'affiche. mois = 0 : mois du défi ; -1 : le précédent… */
+/** Le défi est normalement déjà figé pour la journée quand cet écran s'affiche. mois = 0 : mois du défi ; -1 : le précédent… */
 export function ecranDefi(app: Application, mois = 0): HTMLElement {
   const { defi } = app.sauvegarde;
-  const courant = defi.courant!;
+  const courant = defi.courant;
+  if (!courant) {
+    return h("div", { classe: "ecran defi" }, barre("Défi du jour", () => app.aller("accueil")),
+      h("p", { classe: "vide", texte: "Aucun défi ne convient encore aux pièces que tu connais. Avance dans la campagne pour en ouvrir." }));
+  }
   const etat = etatDefi(app.sauvegarde);
   app.teinter(ACCENT_MONDE[mondeDe(courant.tableau)]);
   const tableau = contenu.tableau(courant.tableau);

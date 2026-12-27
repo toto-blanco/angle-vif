@@ -1,6 +1,6 @@
 /** Prochain coup des briques, affiché avant le tir : traits de soin, face suivante, case visée, demi-tour, ligne menacée. */
 import { RANGEE_LIGNE } from "../../constantes.ts";
-import type { Cote, Forme, PhaseBriques } from "../../contrat.d.ts";
+import type { Cote, Forme, PhaseBriques, Point } from "../../contrat.d.ts";
 import { COULEUR_PIECE, DANGER, FOND, melanger, transparent } from "../couleurs.ts";
 import { versX, versY } from "./geometrie.ts";
 import type { Geometrie } from "./geometrie.ts";
@@ -142,4 +142,23 @@ export function encadrer(ctx: Pinceau, g: Geometrie, vue: PieceVue, couleur: str
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = couleur;
   ctx.stroke();
+}
+
+/** Chemin suivi par les briques qui ont atteint la ligne ; à dessiner sous les pièces. */
+export function dessinerTrajets(ctx: Pinceau, g: Geometrie, trajets: readonly (readonly Point[])[]): void {
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = transparent(DANGER, 0.9);
+  ctx.fillStyle = DANGER;
+  for (const trajet of trajets) {
+    const depart = trajet[0];
+    if (!depart) continue;
+    ctx.beginPath();
+    for (const p of trajet) ctx.lineTo(versX(g, p.x + 0.5), versY(g, p.y + 0.5));
+    ctx.setLineDash([6, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(versX(g, depart.x + 0.5), versY(g, depart.y + 0.5), 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }

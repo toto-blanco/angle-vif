@@ -85,7 +85,12 @@ class AngleVif implements Application {
   jouerTableau(id: IdTableau, depuisZero = false): void {
     const ici = reperes(id);
     if (ici) this.lieu = { cran: ici.cran, monde: ici.monde };
-    this.enregistrer(depuisZero ? recommencer(this.sauvegarde, moteur, contenu, id) : ouvrirTableau(this.sauvegarde, moteur, contenu, id));
+    try {
+      this.enregistrer((depuisZero ? recommencer : ouvrirTableau)(this.sauvegarde, moteur, contenu, id));
+    } catch {
+      this.aller("campagne"); // tableau absent de cette version : l'écran de campagne l'explique
+      return;
+    }
     this.montrerJeu("campagne", !depuisZero);
   }
 
@@ -110,8 +115,12 @@ class AngleVif implements Application {
   }
 
   private preparerDefi(): void {
-    const suite = ouvrirDefi(this.sauvegarde, moteur, contenu, this.aujourdhui());
-    if (suite !== this.sauvegarde) this.enregistrer(suite);
+    try {
+      const suite = ouvrirDefi(this.sauvegarde, moteur, contenu, this.aujourdhui());
+      if (suite !== this.sauvegarde) this.enregistrer(suite);
+    } catch {
+      // Aucun défi embarqué ne convient aux pièces connues : l'écran le dira.
+    }
   }
 
   jouerDefi(): void {

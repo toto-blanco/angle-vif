@@ -25,7 +25,7 @@ export function enseigneVictoire(etat: EtatPartie, a: ActionsFin, accent: string
     a.ouverture ? h("p", { classe: "detail", texte: a.ouverture }) : null);
 }
 
-export function panneauVictoire(app: Application, etat: EtatPartie, a: ActionsFin): HTMLElement {
+export function panneauVictoire(app: Application, etat: EtatPartie): HTMLElement {
   if (etat.mode === "defi") {
     return h("div", { classe: "fin nue gardee" }, h("div", { classe: "actions" }, bouton("Voir le calendrier", () => app.aller("defi"), "plein")));
   }

@@ -1,9 +1,10 @@
 /** Aperçu du tir : le trajet exact rendu par le moteur, en points, avec ses points d'impact. */
 import { RAYON } from "../../constantes.ts";
 import type { Apercu, Point } from "../../contrat.d.ts";
-import { transparent } from "../couleurs.ts";
+import { PANNEAU, transparent } from "../couleurs.ts";
 import { versX, versY } from "./geometrie.ts";
 import type { Geometrie } from "./geometrie.ts";
+import { contexte } from "./neon.ts";
 import type { Pinceau } from "./neon.ts";
 import type { PieceVue } from "./pieces.ts";
 import { DEBORD } from "./sprites.ts";
@@ -75,12 +76,17 @@ const DOIGT = 40;
  * « calques » : canevas déjà dessinés, du fond vers l'avant.
  */
 export function dessinerLoupe(
-  ctx: Pinceau, g: Geometrie, a: Apercu, doigt: Point, accent: string, calques: readonly HTMLCanvasElement[],
+  ctx: Pinceau, g: Geometrie, a: Apercu, doigt: Point, accent: string, vues: ReadonlyMap<number, PieceVue>,
+  calques: readonly HTMLCanvasElement[],
 ): void {
   const impact = a.contacts[0];
   if (!impact || impact.cible === "bord") return;
   const [ix, iy] = [versX(g, impact.x), versY(g, impact.y)];
   if (Math.abs(ix - doigt.x) > DOIGT || Math.abs(iy - doigt.y) > DOIGT) return;
+  // Cadrage à mi-chemin entre l'impact et le centre de la pièce : on lit la face touchée et son nombre.
+  const vue = impact.piece === null ? undefined : vues.get(impact.piece);
+  const mx = vue ? (ix + versX(g, vue.x + 0.5)) / 2 : ix;
+  const my = vue ? (iy + versY(g, vue.y + 0.5)) / 2 : iy;
   const r = RAYON_LOUPE;
   const x = Math.max(r + 6, Math.min(g.largeur - r - 6, doigt.x));
   const dessus = doigt.y - 104;
@@ -92,19 +98,32 @@ export function dessinerLoupe(
     ctx.lineTo(x + r, y + r); ctx.lineTo(x - r + coupe, y + r); ctx.lineTo(x - r, y + r - coupe);
     ctx.closePath();
   };
+  const source = r / 1.15;
+  const echelle = calques[calques.length - 1]!.width / g.largeur;
+  const image = agrandir(calques, g.largeur, mx - source, my - source, 2 * source, Math.round(2 * r * echelle));
   ctx.save();
   cadre();
   ctx.clip();
-  ctx.fillStyle = "#0E1222";
-  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-  const source = r / 1.15;
-  for (const calque of calques) {
-    const d = calque.width / g.largeur;
-    ctx.drawImage(calque, (ix - source) * d, (iy - source) * d, 2 * source * d, 2 * source * d, x - r, y - r, 2 * r, 2 * r);
-  }
+  ctx.drawImage(image, x - r, y - r, 2 * r, 2 * r);
   ctx.restore();
   cadre();
   ctx.lineWidth = 2;
   ctx.strokeStyle = accent;
   ctx.stroke();
+}
+
+let tampon: HTMLCanvasElement | null = null;
+
+/** Copie à part : la loupe se dessine sur l'un des calques qu'elle agrandit, et peut chevaucher la zone copiée. */
+function agrandir(calques: readonly HTMLCanvasElement[], largeur: number, x: number, y: number, cote: number, pixels: number): HTMLCanvasElement {
+  tampon ??= document.createElement("canvas");
+  if (tampon.width !== pixels) tampon.width = tampon.height = pixels;
+  const ctx = contexte(tampon);
+  ctx.fillStyle = PANNEAU;
+  ctx.fillRect(0, 0, pixels, pixels);
+  for (const calque of calques) {
+    const d = calque.width / largeur;
+    ctx.drawImage(calque, x * d, y * d, cote * d, cote * d, 0, 0, pixels, pixels);
+  }
+  return tampon;
 }

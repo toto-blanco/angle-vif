@@ -2,7 +2,7 @@
 import { CONTACTS_APERCU, RANGEES } from "../../constantes.ts";
 import type { EtatPartie, Evenement, IdPiece, IndiceAngle, Mode, Nouveaute, Piece, Point, ResultatTour } from "../../contrat.d.ts";
 import type { Application } from "../application.ts";
-import { contenu, moteur } from "../branchement.ts";
+import { moteur } from "../branchement.ts";
 import { accentDe } from "../couleurs.ts";
 import { h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
@@ -252,6 +252,7 @@ export class Jeu {
   }
 
   private relacher(angle: IndiceAngle | null): void {
+    this.app.sons.reveiller(); // au toucher, seul le lever du doigt autorise le son dans un navigateur
     this.aAtteintPlateau = false;
     if (angle === null || !this.etat || this.scene.occupee) {
       this.scene.viser(null);
@@ -318,7 +319,7 @@ export class Jeu {
       const enseigne = enseigneVictoire(etat, actions, this.habillage(etat).accent, g.largeur - 60);
       enseigne.style.top = `${g.haut + g.cellule * RANGEES * 0.27}px`;
       this.plateau.append(enseigne);
-      panneau = panneauVictoire(this.app, etat, actions);
+      panneau = panneauVictoire(this.app, etat);
       if (enDirect) {
         this.scene.feter();
         sons.victoire();

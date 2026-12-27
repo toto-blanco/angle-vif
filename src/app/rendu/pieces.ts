@@ -18,6 +18,8 @@ export interface PieceVue {
   y: number;
   /** Côté protégé (blindée) ou cap (marcheuse), en quarts de tour, décimal pendant une rotation. */
   quart: number;
+  /** Corps du nombre, en fraction de case. */
+  readonly corps: number;
   cassee: boolean;
   /** Éclair de frappe, de 1 à 0. */
   eclair: number;
@@ -31,6 +33,7 @@ export function vueDe(p: Piece): PieceVue {
     id: p.id, type: p.type, forme: p.type === "portail" ? "carre" : p.forme, paire: p.type === "portail" ? p.paire : 0,
     pvMax: brique ? p.pvMax : 0, pv: brique ? p.pv : 0, x: p.colonne, y: p.rangee,
     quart: p.type === "blindee" ? p.face : p.type === "marcheuse" ? p.cap : 0,
+    corps: p.type !== "portail" && p.forme !== "carre" ? 0.285 : p.type === "soigneuse" || p.type === "marcheuse" ? 0.37 : 0.42,
     cassee: false, eclair: 0, intensite: 1,
   };
 }
@@ -75,8 +78,7 @@ function ecrirePv(ctx: Pinceau, s: Sprites, p: PieceVue, px: number, py: number)
   const c = s.cellule;
   const centre = CENTRE_NOMBRE[p.forme];
   const attribut = p.type === "soigneuse" || p.type === "marcheuse";
-  const corps = p.forme === "carre" ? (attribut ? 0.37 : 0.42) : 0.285;
-  const image = s.nombre(p.pv, p.type, corps);
+  const image = s.nombre(p.pv, p.type, p.corps);
   const decalage = DECALAGE_NOMBRE[p.forme];
   const cx = px + (centre[0] + (attribut ? decalage[0] : 0)) * c;
   const cy = py + (centre[1] + (attribut ? decalage[1] : 0)) * c;

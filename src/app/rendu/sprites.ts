@@ -41,6 +41,24 @@ export class Sprites {
     if (this.cache.size > IMAGES_MAX) this.cache.clear();
   }
 
+  /**
+   * Crée d'avance les images que la prochaine volée peut demander, tant que « encore » le permet.
+   * Rend true quand tout est prêt.
+   */
+  preparer(briques: readonly { type: string; forme: Forme; pv: number; pvMax: number; corps: number }[], encore: () => boolean): boolean {
+    for (const b of briques) {
+      const type = BRIQUES.find((t) => t === b.type);
+      if (!type) continue;
+      this.frappe(b.forme);
+      for (let pv = b.pv; pv > 0; pv--) {
+        if (!encore()) return false;
+        this.brique(type, b.forme, pv / b.pvMax);
+        this.nombre(pv, type, b.corps);
+      }
+    }
+    return true;
+  }
+
   /** Brique dont la part allumée du contour vaut « part » (0 à 1). */
   brique(type: TypeBrique, forme: Forme, part: number): HTMLCanvasElement {
     const pas = part >= 1 ? PAS : Math.max(0, Math.min(PAS - 1, Math.ceil(part * PAS)));
