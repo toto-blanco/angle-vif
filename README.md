@@ -70,3 +70,13 @@ La cible est de 35 % de tableaux ratés au premier essai. Elle est tenue par un 
 1. ajuster le nombre d'angles dans `src/joueurs/reference.ts` (plus d'angles = tableaux plus durs) ;
 2. relancer `npm run generer`, puis `npm run mesures` ;
 3. refaire l'APK. Les tableaux gagnés restent acquis.
+
+## Licence
+
+Angle vif, par toto blanco, est sous licence [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr) :
+réutilisation et modification permises en citant l'auteur, sans usage commercial, et en gardant la même licence. Texte complet : [LICENSE](LICENSE).
+
+Deux exceptions :
+
+- **La police embarquée**, dérivée de Saira, reste sous licence SIL OFL 1.1 : voir [docs/licences.md](docs/licences.md).
+- **Le nom et le logo « Total Bancal Games »** ne sont pas couverts : tous droits réservés.

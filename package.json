@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Casse-briques à tirs comptés, hors ligne, pour Android",
   "private": true,
+  "license": "CC-BY-NC-SA-4.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"
