@@ -1,0 +1,40 @@
+#menus { position: fixed; inset: 0; background: var(--fond); }
+#menus:empty { display: none; }
+.ecran { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(10px + var(--haut)) 20px calc(18px + var(--bas)); overflow-y: auto; }
+.barre { display: flex; align-items: center; gap: 6px; margin: 0 0 12px -14px; min-height: 48px; flex: none; }
+.barre button { width: 48px; height: 48px; display: grid; place-items: center; }
+.barre button:active { color: var(--accent); }
+.barre h1 { font-size: 24px; }
+
+/* Voile : pause et fiches de pièces. */
+#voile:empty { display: none; }
+#voile { position: fixed; inset: 0; background: rgba(5, 7, 14, 0.82); display: flex; flex-direction: column; justify-content: flex-end; animation: paraitre 0.12s; }
+.feuille {
+  --coupe: 26px;
+  position: relative; display: flex; flex-direction: column; gap: 14px;
+  padding: 24px 20px calc(22px + var(--bas));
+  background: var(--panneau);
+  border-top: 2px solid var(--accent);
+  max-height: 100%; overflow-y: auto;
+}
+.feuille h2 { font-size: 25px; }
+.feuille p { font-size: 18px; line-height: 1.4; color: var(--texte); }
+.feuille .note { font-size: 15px; color: var(--texte-doux); margin-top: -8px; }
+.feuille .paire { display: flex; gap: 10px; }
+.feuille .paire .bouton { justify-content: center; }
+
+.demo { position: relative; align-self: center; overflow: hidden; background: #0a0d18; }
+
+.pieces-connues { display: flex; gap: 2px; margin: 0 -4px; }
+.pieces-connues button { flex: 1 1 auto; min-width: 0; max-width: 74px; display: grid; justify-items: center; gap: 2px; padding: 4px 0; font-size: 13px; color: var(--texte-doux); }
+.pieces-connues button:active { color: var(--texte); }
+.pieces-connues canvas { width: 44px; height: 44px; }
+
+.interrupteur { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 58px; font-size: 18px; border-bottom: 1px solid var(--filet); }
+.interrupteur small { display: block; font-size: 15px; color: var(--texte-doux); }
+.interrupteur .tube { position: relative; width: 58px; height: 26px; flex: none; margin-left: 16px; border: 2px solid var(--verre); }
+.interrupteur .tube::after { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: 22px; background: var(--verre); transition: transform 0.12s; }
+.interrupteur[aria-checked="true"] .tube { border-color: var(--accent); }
+.interrupteur[aria-checked="true"] .tube::after { transform: translateX(26px); background: var(--accent); }
+.deux-interrupteurs { display: flex; gap: 22px; }
+@media (max-width: 380px) { .pieces-connues button { font-size: 12px; } }

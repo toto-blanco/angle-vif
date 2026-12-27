@@ -1,0 +1,375 @@
+/** L'application construite, dans Chromium, pilotée au doigt. Un seul fichier : il construit la page d'essai une fois. */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { after, before, test } from "node:test";
+import type { EtatPartie, IdTableau, Mode, Sauvegarde } from "../../src/contrat.d.ts";
+import { lacher } from "../../src/app/partie/session.ts";
+import { texteCause, texteCompteurs } from "../../src/app/textes.ts";
+import {
+  avancee, avecInfini, avecTableau, cible, contenu, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PETIT, RACINE, Telephone, tirer, viser,
+} from "./aides.ts";
+import type { Navigateur, Page } from "./aides.ts";
+
+let navigateur: Navigateur;
+before(async () => {
+  execFileSync("node", ["outils/construire.mjs", "--essai"], { cwd: RACINE });
+  navigateur = await ouvrirNavigateur();
+});
+after(async () => { await navigateur?.close(); });
+
+const bouton = (texte: string): string => `button:has-text("${texte}")`;
+const etat = (page: Page): Promise<string | null> => page.evaluate(() => document.getElementById("jeu")!.dataset["etat"] ?? null);
+const PRET = "document.getElementById('jeu').dataset.etat === 'repos'";
+
+async function avec(o: Parameters<typeof ouvrirContexte>[1], suite: (page: Page) => Promise<void>): Promise<void> {
+  const c = await ouvrirContexte(navigateur, o);
+  try {
+    await suite(await ouvrirPage(c));
+  } finally {
+    await c.close();
+  }
+}
+
+/** Angle qui touche le moins : sert à perdre en gardant des briques. */
+function angleFaible(e: EtatPartie): number {
+  let [choix, note] = [160, Infinity];
+  for (let a = 0; a <= 320; a += 20) {
+    const n = moteur.jouerTour(e, a).apres.compteurs.degats;
+    if (n < note) [choix, note] = [a, n];
+  }
+  return choix;
+}
+/** Joue mal jusqu'au bout et rend l'état final, calculé par le moteur sous Node. */
+async function perdre(page: Page, mode: Mode): Promise<EtatPartie> {
+  for (;;) {
+    const e = (await lireSauvegardeDe(page)).parties[mode]!.etat;
+    const angle = angleFaible(e);
+    await tirer(page, FAIRPHONE, mode, angle);
+    await finirTour(page);
+    const { apres } = moteur.jouerTour(e, angle);
+    if (apres.issue.etat !== "en-cours") return apres;
+  }
+}
+
+test("premier lancement : droit au tableau 1-1, avec la consigne", () => avec({}, async (page) => {
+  assert.equal(await page.textContent(".consigne"), "Glisse, vise, relâche");
+  assert.equal((await lireSauvegardeDe(page)).parties.campagne!.etat.tableau, "c0.1.1");
+}));
+
+test("un toucher bref ne tire pas ; ramener le doigt sous le sol annule ; relâcher tire l'angle montré", () =>
+  avec({ sauvegarde: avecTableau(avancee(1), "c0.1.6") }, async (page) => {
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    const joues = async (): Promise<number> => (await lireSauvegardeDe(page)).parties.campagne!.etat.tirsJoues;
+    await page.mouse.click(120, 300);
+    await page.waitForTimeout(80);
+    assert.equal(await joues(), 0, "toucher bref");
+    await viser(page, FAIRPHONE, "campagne", 3.5, 200);
+    await page.mouse.move(200, 820, { steps: 4 });
+    assert.equal(await page.textContent(".consigne"), "Relâche\u202F: rien ne part");
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    assert.equal(await joues(), 0, "annulation");
+    await viser(page, FAIRPHONE, "campagne", 3.5, 201);
+    await page.mouse.up();
+    assert.equal(await joues(), 1);
+    assert.deepEqual((await lireSauvegardeDe(page)).parties.campagne!.angles, [201]);
+  }));
+
+test("le sursaut du doigt au moment de se lever ne change pas l'angle", () =>
+  avec({ sauvegarde: avecTableau(avancee(1), "c0.1.6") }, async (page) => {
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    await viser(page, FAIRPHONE, "campagne", 3.5, 201);
+    await page.waitForTimeout(250);
+    const p = cible(FAIRPHONE, "campagne", 3.5, 201);
+    await page.mouse.move(p.x + 4, p.y + 2);
+    await page.mouse.up();
+    assert.deepEqual((await lireSauvegardeDe(page)).parties.campagne!.angles, [201]);
+  }));
+
+test("CA-11 : la défaite dit sa cause et ses compteurs, et Réessayer permet de viser en moins d'une seconde", () =>
+  avec({ sauvegarde: avecTableau(avancee(5), "c0.5.6") }, async (page) => {
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    const fin = await perdre(page, "campagne");
+    assert.equal(fin.issue.etat, "perdue");
+    const cause = fin.issue.etat === "perdue" ? fin.issue.cause : assert.fail();
+    assert.equal(cause.type, "tirs-epuises");
+    // La cause du moteur est recomptée à la main depuis les pièces restantes.
+    const briques = fin.pieces.flatMap((p) => ("pv" in p ? [p] : []));
+    if (cause.type === "tirs-epuises") {
+      assert.deepEqual([...cause.briques].sort((a, b) => a - b), briques.map((b) => b.id).sort((a, b) => a - b));
+      assert.equal(cause.pvRestants, briques.reduce((n, b) => n + b.pv, 0));
+    }
+    assert.equal(await page.textContent(".cause"), texteCause(cause).join(" "));
+    const compteurs = texteCompteurs(fin.compteurs);
+    if (compteurs) assert.equal(await page.textContent(".compteurs"), compteurs);
+    else assert.equal(await page.isVisible(".compteurs"), false);
+
+    await page.waitForFunction("!document.querySelector('.fin').classList.contains('gardee')");
+    const depart = Date.now();
+    await page.click(bouton("Réessayer"));
+    await viser(page, FAIRPHONE, "campagne", 3.5, 180);
+    await page.mouse.up();
+    const s = await lireSauvegardeDe(page);
+    assert.ok(Date.now() - depart < 1000, `${Date.now() - depart} ms`);
+    assert.equal(s.parties.campagne!.etat.tirsJoues, 1);
+  }));
+
+test("CA-12 : l'Épreuve se joue d'emblée ; gagnée, elle ouvre le monde suivant", () => {
+  const { premiersEssais: _, ...reste } = avancee(1);
+  const s: Sauvegarde = { ...reste, premiersEssais: [], resultats: {}, infini: { record: 0, parties: 1 } };
+  return avec({ sauvegarde: s }, async (page) => {
+    await page.click(bouton("Campagne"));
+    assert.equal(await page.$$eval(".onglet.verrouille", (e) => e.length), 5);
+    await page.click(".vignette.epreuve");
+    await page.waitForFunction(PRET);
+    for (const angle of contenu.tableau("c0.1.10").solution) {
+      await tirer(page, FAIRPHONE, "campagne", angle);
+      await finirTour(page);
+    }
+    await page.waitForSelector(".enseigne");
+    assert.match((await page.textContent(".enseigne"))!, /Parois/);
+    await page.waitForFunction("!document.querySelector('.fin').classList.contains('gardee')");
+    await page.click(bouton("Suivant"));
+    assert.equal((await lireSauvegardeDe(page)).parties.campagne!.etat.tableau, "c0.2.1");
+  });
+});
+
+/** Un téléphone qu'on peut tuer et rallumer. */
+async function surTelephone(s: Sauvegarde, suite: (t: Telephone) => Promise<void>): Promise<void> {
+  const t = new Telephone(navigateur, s);
+  try {
+    await suite(t);
+  } finally {
+    await t.tuer();
+  }
+}
+
+for (const [mode, entree] of [["campagne", "Continuer"], ["infini", "Infini"], ["defi", "Défi du jour"]] as const) {
+  test(`CA-13 : application tuée en pleine volée, mode ${mode} : le tir reste joué, la partie reprend`, () =>
+    surTelephone(avecInfini(avecTableau(avancee(5), "c0.5.6")), async (telephone) => {
+      const page = await telephone.allumer();
+      await page.click(bouton(entree));
+      if (mode === "defi") await page.click(bouton("Jouer le défi"));
+      await page.waitForFunction(PRET);
+      const attendu = lacher(await lireSauvegardeDe(page), moteur, mode, 230);
+      await tirer(page, FAIRPHONE, mode, 230);
+      await page.waitForTimeout(200);
+      assert.equal(await etat(page), "tour", "la volée est en cours");
+      await telephone.tuer();
+
+      const suite = await telephone.allumer();
+      await suite.click(bouton(entree));
+      if (mode === "defi") await suite.click(bouton("Reprendre le défi"));
+      const s = await lireSauvegardeDe(suite);
+      assert.deepEqual(s.parties[mode], JSON.parse(JSON.stringify(attendu.sauvegarde.parties[mode])));
+      const affiche = await suite.textContent(".tirs .nombre");
+      assert.equal(affiche, String(mode === "infini" ? attendu.tour.apres.infini!.vague : attendu.tour.apres.tirsRestants));
+      assert.equal(await etat(suite), "repos", "on peut viser aussitôt");
+    }));
+}
+
+test("CA-13 : tuée pendant la volée qui perd, l'application rouvre sur l'écran de fin", () =>
+  surTelephone(avecTableau(avancee(4), "c0.4.6"), async (telephone) => {
+    const page = await telephone.allumer();
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    for (;;) {
+      const e = (await lireSauvegardeDe(page)).parties.campagne!.etat;
+      await tirer(page, FAIRPHONE, "campagne", angleFaible(e));
+      if (e.tirsRestants === 1) break;
+      await finirTour(page);
+    }
+    await page.waitForTimeout(100);
+    await telephone.tuer();
+    const suite = await telephone.allumer();
+    await suite.click(bouton("Continuer"));
+    assert.match((await suite.textContent(".cause"))!, /^Tirs épuisés/);
+    await suite.waitForTimeout(50);
+    await telephone.tuer();
+    const ensuite = await telephone.allumer();
+    await ensuite.click(bouton("Continuer"));
+    assert.equal(await etat(ensuite), "repos", "une fin déjà vue ne revient pas : on réessaie");
+    assert.equal((await lireSauvegardeDe(ensuite)).parties.campagne!.etat.tableau, "c0.4.6");
+  }));
+
+test("CA-14 : même défi toute la journée, second essai impossible, même après redémarrage", () =>
+  surTelephone(avancee(4), async (telephone) => {
+    let page = await telephone.allumer();
+    await page.click(bouton("Défi du jour"));
+    const tableau = (await lireSauvegardeDe(page)).defi.courant!.tableau;
+    await page.waitForTimeout(50);
+    await telephone.tuer();
+
+    page = await telephone.allumer();
+    await page.click(bouton("Défi du jour"));
+    assert.equal((await lireSauvegardeDe(page)).defi.courant!.tableau, tableau);
+    await page.click(bouton("Jouer le défi"));
+    await page.waitForFunction(PRET);
+    await perdre(page, "defi");
+    assert.equal(await page.isVisible(bouton("Réessayer")), false);
+    const fige = await lireSauvegardeDe(page);
+    await telephone.tuer();
+
+    page = await telephone.allumer();
+    await page.click(bouton("Défi du jour"));
+    assert.equal(await page.isVisible(bouton("Jouer le défi")), false);
+    await page.click(bouton("Revoir le plateau"));
+    assert.equal(await etat(page), "fin");
+    await viser(page, FAIRPHONE, "defi", 3.5, 200);
+    await page.mouse.up();
+    const s = await lireSauvegardeDe(page);
+    assert.deepEqual([s.parties.defi, s.defi], [fige.parties.defi, fige.defi]);
+  }));
+
+/** Parcourt tous les écrans et rend leurs textes, étiquettes d'accessibilité comprises. */
+async function parcourir(page: Page, surEcran: (nom: string) => Promise<void>): Promise<void> {
+  const retour = (): Promise<boolean> => page.evaluate(() => window.surRetour!());
+  await surEcran("accueil");
+  await page.click(bouton("Campagne"));
+  for (let m = 1; m <= 6; m++) {
+    await page.click(`.onglet:nth-child(${m})`);
+    await surEcran(`campagne ${m}`);
+  }
+  await retour();
+  for (const nom of ["Statistiques", "Réglages", "Défi du jour"]) {
+    await page.click(bouton(nom));
+    await surEcran(nom);
+    await retour();
+  }
+  await page.click(bouton("Continuer"));
+  await page.waitForFunction(PRET);
+  await surEcran("jeu");
+  await page.click(".entete button");
+  await surEcran("pause");
+  for (let i = 1; i <= 6; i++) {
+    await page.click(`.pieces-connues button:nth-child(${i})`);
+    await surEcran(`fiche ${i}`);
+    await page.click(bouton("Compris"));
+  }
+  await page.click(bouton("Quitter"));
+  await retour();
+}
+
+test("CA-19 : aucun mot de combat dans l'interface", () => avec({ sauvegarde: avecTableau(avancee(6), "c0.6.6") }, async (page) => {
+  const bannis = /ennemi|boss|monstre|attaqu|défens|combat|guerre|ripost|détrui|vaincu|(?<!\p{L})(tu(er|é)|mort|armes?(?!\p{L})|vies?(?!\p{L}))/iu;
+  await parcourir(page, async (nom) => {
+    const texte = await page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label")!)].join("\n"));
+    assert.doesNotMatch(texte, bannis, nom);
+  });
+}));
+
+for (const [nom, taille] of [["Fairphone 4", FAIRPHONE], ["360 × 640", PETIT], ["430 × 930", GRAND]] as const) {
+  test(`mise en page : rien ne sort de l'écran en ${nom}`, () => avec({ taille, sauvegarde: avecTableau(avancee(6), "c0.6.6") }, async (page) => {
+    await parcourir(page, async (ecran) => {
+      const debords = await page.evaluate(() => [...document.querySelectorAll("button, h1, h2, p, .numero, .detail")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && (r.left < -15 || r.right > innerWidth + 1 || (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== "inline"));
+      }).map((e) => `${e.className || e.tagName} « ${e.textContent} »`));
+      assert.deepEqual(debords, [], ecran);
+    });
+  }));
+}
+
+test("CA-01 : aucune requête hors de la page, et tout marche hors ligne", async () => {
+  const c = await ouvrirContexte(navigateur, { sauvegarde: avecTableau(avancee(2), "c0.2.6") });
+  try {
+    await c.setOffline(true);
+    const page = await c.newPage();
+    const requetes: string[] = [];
+    page.on("request", (r) => { if (!/^(file|data|blob):/.test(r.url())) requetes.push(r.url()); });
+    await page.goto(`file://${RACINE}essai/index.html`);
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    await tirer(page, FAIRPHONE, "campagne", 100);
+    await finirTour(page);
+    assert.deepEqual(requetes, []);
+  } finally {
+    await c.close();
+  }
+});
+
+test("retour du téléphone : ferme, revient, et ne quitte qu'à l'accueil", () => avec({ sauvegarde: avecTableau(avancee(2), "c0.2.6") }, async (page) => {
+  const retour = (): Promise<boolean> => page.evaluate(() => window.surRetour!());
+  assert.equal(await retour(), false);
+  await page.click(bouton("Continuer"));
+  await page.waitForFunction(PRET);
+  assert.equal(await retour(), true);
+  assert.equal(await page.isVisible(".feuille"), true, "le premier retour met en pause");
+  await page.click(".pieces-connues button");
+  assert.equal(await retour(), true);
+  assert.equal(await page.isVisible(bouton("Reprendre")), true, "la fiche rend la pause");
+  await page.click(bouton("Quitter"));
+  assert.equal(await retour(), true);
+  assert.equal(await retour(), false);
+}));
+
+test("mise en veille en pleine volée : pause, puis la volée reprend où elle en était", () => avec({ sauvegarde: avecTableau(avancee(2), "c0.2.6") }, async (page) => {
+  await page.click(bouton("Continuer"));
+  await page.waitForFunction(PRET);
+  await tirer(page, FAIRPHONE, "campagne", 247);
+  await page.waitForTimeout(250);
+  await page.evaluate(() => window.surPause!());
+  await page.waitForTimeout(200);
+  assert.equal(await etat(page), "tour");
+  await page.evaluate(() => window.surReprise!());
+  await page.click(bouton("Reprendre"));
+  await finirTour(page);
+  assert.equal(await etat(page), "repos");
+}));
+
+test("au repos, aucune image n'est calculée", () => avec({ sauvegarde: avecTableau(avancee(6), "c0.6.6") }, async (page) => {
+  await page.click(bouton("Continuer"));
+  await page.waitForFunction(PRET);
+  await page.waitForTimeout(1500);
+  const images = await page.evaluate(async () => {
+    const origine = window.requestAnimationFrame;
+    let n = 0;
+    window.requestAnimationFrame = (f) => { n++; return origine(f); };
+    await new Promise((fin) => setTimeout(fin, 500));
+    return n;
+  });
+  assert.equal(images, 0);
+}));
+
+test("Réglages : la vérification du contenu rend son verdict", () => avec({ sauvegarde: avancee(2) }, async (page) => {
+  await page.click(bouton("Réglages"));
+  await page.click(bouton("Vérifier les tableaux"));
+  await page.waitForFunction("/aucun écart/.test(document.querySelector('.bilan-verification').textContent)", undefined, { timeout: 60_000 });
+}));
+
+test("le téléphone : la sauvegarde passe par le pont, et une fiche s'ouvre à la première rencontre", async () => {
+  const c = await ouvrirContexte(navigateur);
+  const tableau: IdTableau = "c0.2.6";
+  try {
+    await c.addInitScript((texte: string) => {
+      const donnees = new Map([["sauvegarde", texte]]);
+      Object.assign(window, { donnees, vibrations: [] });
+      window.Android = {
+        lire: (cle) => donnees.get(cle) ?? null, ecrire: (cle, v) => void donnees.set(cle, v),
+        vibrer: (ms) => void (window as unknown as { vibrations: number[] }).vibrations.push(ms),
+      };
+    }, JSON.stringify({ ...avecTableau(avancee(2), tableau), nouveautesVues: ["triangle"] }));
+    const page = await ouvrirPage(c);
+    await page.click(bouton("Continuer"));
+    await page.waitForSelector(".fiche");
+    assert.equal(await page.textContent(".fiche h2"), "Mur");
+    await page.click(bouton("Compris"));
+    await tirer2(page);
+    const [vues, vibrations] = await page.evaluate(() => {
+      const w = window as unknown as { donnees: Map<string, string>; vibrations: number[] };
+      const s = JSON.parse(w.donnees.get("sauvegarde")!) as Sauvegarde;
+      return [[...s.nouveautesVues, s.parties.campagne!.etat.tirsJoues], w.vibrations] as const;
+    });
+    assert.deepEqual(vues, ["triangle", "mur", 1]);
+    assert.ok(vibrations.length > 0 && vibrations.every((ms) => ms >= 1 && ms <= 200));
+  } finally {
+    await c.close();
+  }
+});
+async function tirer2(page: Page): Promise<void> {
+  await viser(page, FAIRPHONE, "campagne", 3.5, 100);
+  await page.mouse.up();
+}

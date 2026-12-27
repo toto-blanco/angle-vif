@@ -1,0 +1,72 @@
+@font-face { font-family: "Vif Texte"; font-weight: 500; src: url("../polices/vif-texte-500.woff2") format("woff2"); }
+@font-face { font-family: "Vif Texte"; font-weight: 700; src: url("../polices/vif-texte-700.woff2") format("woff2"); }
+
+:root {
+  --fond: #0b0e1a;
+  --panneau: #11162a;
+  --filet: #232a44;
+  --texte: #e9edff;
+  --texte-doux: #a3acce;
+  --verre: #4b5475;
+  --danger: #ff3b4e;
+  --accent: #ffd84a;
+  --accent-sourd: #6d6131;
+  --bas: env(safe-area-inset-bottom, 0px);
+  --haut: env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; overflow: hidden; background: var(--fond); overscroll-behavior: none; }
+body {
+  color: var(--texte);
+  font: 500 17px/1.35 "Vif Texte", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--texte); outline-offset: 3px; }
+h1, h2, h3 { font-weight: 700; font-size: inherit; line-height: 1.15; }
+.lettrage { display: block; overflow: visible; flex: none; }
+.icone { display: block; flex: none; }
+
+/* Aucun arrondi nulle part : un coin coupé à 45°, comme un triangle du jeu. */
+.bouton {
+  --coupe: 14px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 20px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--coupe)), calc(100% - var(--coupe)) 100%, 0 100%);
+}
+.bouton .precision { font-size: 15px; font-weight: 500; text-align: right; }
+.bouton .libelle:only-child { margin: 0 auto; }
+.bouton.plein { background: var(--accent); color: #0b0e1a; }
+.bouton.plein:active { background: #ffffff; }
+.bouton.contour { background: var(--accent-sourd); }
+.bouton.contour::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  background: var(--panneau);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--coupe) + 0.6px), calc(100% - var(--coupe) + 0.6px) 100%, 0 100%);
+}
+.bouton.contour > * { position: relative; }
+.bouton.contour:active::before { background: var(--accent-sourd); }
+.bouton.discret { min-height: 48px; padding: 8px 4px; color: var(--texte-doux); font-weight: 500; clip-path: none; }
+.bouton.discret:active { color: var(--texte); }
+.bouton:disabled { opacity: 0.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
