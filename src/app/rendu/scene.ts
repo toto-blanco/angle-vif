@@ -30,6 +30,7 @@ interface Visee { readonly angle: IndiceAngle; readonly apercu: Apercu; readonly
 
 const DUREE_ALLUMAGE = 0.42;
 const DUREE_EXTINCTION = 0.6;
+const DUREE_EFFACEMENT = 0.35;
 
 export class Scene {
   geometrie: Geometrie = calculerGeometrie(360, 640, false);
@@ -66,6 +67,9 @@ export class Scene {
   private restantes = 0;
   private allumage = 1;
   private extinction = -1;
+  /** 1 : pièces visibles ; 0 : effacées, l'enseigne de victoire prend la place. */
+  private presence = 1;
+  private presenceVisee = 1;
   private surbrillance: ReadonlySet<IdPiece> = new Set();
   private trajetsFin: readonly (readonly Point[])[] = [];
   /** Rayon de l'onde de victoire, en cases ; négatif : aucune. */
@@ -120,6 +124,7 @@ export class Scene {
     this.lanceurT = 1;
     this.restantes = etat.billes;
     this.extinction = -1;
+    this.presence = this.presenceVisee = 1;
     this.surbrillance = new Set();
     this.trajetsFin = [];
     this.onde = -1;
@@ -182,10 +187,12 @@ export class Scene {
     this.demander();
   }
 
-  /** Victoire : une onde part du dernier éclat et allume au passage les repères du panneau. */
-  feter(): void {
-    if (!this.effetsActifs) return;
-    this.onde = 0;
+  /** Victoire : murs et portails s'effacent. En direct, une onde part du dernier éclat et allume au passage les repères du panneau. */
+  feter(enDirect: boolean): void {
+    this.presenceVisee = 0;
+    if (enDirect && this.effetsActifs) this.onde = 0;
+    else this.presence = 0;
+    this.piecesSales = this.lumiereSale = true;
     this.demander();
   }
 
@@ -269,6 +276,11 @@ export class Scene {
       actif = true;
     } else if (this.extinction >= 0) {
       for (const v of this.vues) if (!this.surbrillance.has(v.id)) v.intensite = 0;
+    }
+    if (this.presence > this.presenceVisee) {
+      this.presence = Math.max(0, this.presence - dt / DUREE_EFFACEMENT);
+      this.piecesSales = this.lumiereSale = true;
+      actif = true;
     }
     if (this.lanceurT < 1) {
       this.lanceurT = Math.min(1, this.lanceurT + dt * (this.rapide ? 14 : 6));
@@ -419,7 +431,7 @@ export class Scene {
 
   private dessinerLumiere(): void {
     dessinerLumiere(this.calques.pLumiere, this.vues.filter((v) => !v.cassee && v.type !== "mur").map((v) => ({
-      x: v.x, y: v.y, couleur: COULEUR_PIECE[v.type], force: v.intensite * (v.pvMax ? 0.45 + 0.55 * (v.pv / v.pvMax) : 0.6),
+      x: v.x, y: v.y, couleur: COULEUR_PIECE[v.type], force: this.presence * v.intensite * (v.pvMax ? 0.45 + 0.55 * (v.pv / v.pvMax) : 0.6),
     })));
   }
 
@@ -446,7 +458,9 @@ export class Scene {
       for (const v of this.suivantes) dessinerPiece(ctx, this.sprites, v, versX(g, v.x), versY(g, v.y), "complet");
       ctx.globalAlpha = 1;
     }
-    for (const v of this.vues) if (!v.cassee) dessinerPiece(ctx, this.sprites, v, versX(g, v.x), versY(g, v.y), "complet");
+    ctx.globalAlpha = this.presence;
+    if (this.presence > 0) for (const v of this.vues) if (!v.cassee) dessinerPiece(ctx, this.sprites, v, versX(g, v.x), versY(g, v.y), "complet");
+    ctx.globalAlpha = 1;
     if (this.mode === "repos" && this.coup && !eteint && this.allumage >= 1) dessinerCoup(ctx, g, this.coup, this.parId);
     for (const id of this.surbrillance) {
       const vue = this.parId.get(id);

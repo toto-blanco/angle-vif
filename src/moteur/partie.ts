@@ -9,7 +9,7 @@ import { hacherTexte } from "./hasard.ts";
 import { rangeeInfinie } from "./infini.ts";
 import { decrirePhase } from "./phase.ts";
 import { chargerPieces, creerPlateau, extrairePieces, type Plateau } from "./plateau.ts";
-import { bilan, simulerVolee, tracerPremiereBille, type Trace } from "./volee.ts";
+import { bilan, simulerVolee, type Trace } from "./volee.ts";
 
 const plateau = creerPlateau();
 const plateauEntree = creerPlateau();
@@ -116,10 +116,27 @@ export function prochainCoup(etat: EtatPartie): PhaseBriques | null {
   return decrirePhase(plateau, entreeDe(etat.infini));
 }
 
+/**
+ * Début du vrai trajet de la première bille. La volée entière est simulée : les billes suivantes peuvent casser une
+ * brique que la première retrouve ensuite par un portail.
+ */
 export function apercu(etat: EtatPartie, angle: IndiceAngle, contacts: 1 | 2): Apercu {
   if (!angleValide(angle)) throw new Error(`Angle invalide : ${angle}`);
   chargerPieces(plateau, etat.pieces);
-  return tracerPremiereBille(plateau, etat.tirX, DX[angle]!, DY[angle]!, contacts);
+  const trace: Trace = { trajets: [], evenements: [] };
+  simulerVolee(plateau, etat.tirX, DX[angle]!, DY[angle]!, etat.billes, etat.infini !== null, trace);
+  const vus: Apercu["contacts"][number][] = [];
+  for (const e of trace.evenements) {
+    if (e.type !== "contact" || e.bille !== 0) continue;
+    vus.push({ x: e.x, y: e.y, cible: e.cible, piece: e.piece });
+    if (vus.length < contacts) continue;
+    // Couper après le point de ce contact : le premier du trajet qui a son instant et sa position.
+    const trajet = trace.trajets[0]!;
+    let k = 0;
+    while (trajet[k] !== e.t || trajet[k + 1] !== e.x || trajet[k + 2] !== e.y) k += 3;
+    return { trajet: trajet.slice(0, k + 3), contacts: vus };
+  }
+  return { trajet: trace.trajets[0]!, contacts: vus };
 }
 
 export function rejouer(depart: EtatPartie, angles: readonly IndiceAngle[]): EtatPartie {

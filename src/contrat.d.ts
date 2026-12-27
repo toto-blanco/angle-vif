@@ -396,6 +396,8 @@ export interface PontAndroid {
   vibrer(ms: number): void;
   lire(cle: string): string | null;
   ecrire(cle: string, valeur: string): void;
+  /** Facultatif. true : écran allumé et bords réservés à la visée ; false : menus, pause, fiches, écrans de fin. */
+  enJeu?(actif: boolean): void;
 }
 
 declare global {

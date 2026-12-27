@@ -24,6 +24,8 @@ const gagne = (r: Resultats, id: IdTableau): boolean => r[id]?.gagne === true;
 export function cranOuvert(r: Resultats, cran: Cran): boolean {
   return cran === 0 || MONDES.every((monde) => gagne(r, idCampagne((cran - 1) as Cran, monde, TABLEAUX_PAR_MONDE)));
 }
+/** Dès qu'un second cran existe, « Arêtes 3 » ne suffit plus à désigner un tableau. */
+export const plusieursCrans = (r: Resultats): boolean => cranOuvert(r, 1);
 export function mondeOuvert(r: Resultats, cran: Cran, monde: Monde): boolean {
   if (!cranOuvert(r, cran)) return false;
   return monde === 1 || gagne(r, idCampagne(cran, (monde - 1) as Monde, TABLEAUX_PAR_MONDE));

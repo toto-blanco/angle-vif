@@ -14,6 +14,14 @@ function brut(ms: number): void {
   else if (navigator.vibrate) navigator.vibrate(ms);
 }
 
+let dernierSignal: boolean | null = null;
+/** Dit au téléphone si l'on peut jouer, à chaque changement seulement. */
+export function signalerEnJeu(actif: boolean): void {
+  if (actif === dernierSignal) return;
+  dernierSignal = actif;
+  if (typeof window.Android?.enJeu === "function") window.Android.enJeu(actif);
+}
+
 /** Écart minimal entre deux vibrations de casse : au-delà, le moteur du téléphone bourdonne en continu. */
 const ECART_CASSE = 110;
 

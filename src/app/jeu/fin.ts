@@ -4,8 +4,8 @@ import type { Application } from "../application.ts";
 import { bouton, h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
 import { lettrage } from "../lettrage.ts";
-import { cranOuvert, estEpreuve, reperes, tableauApres } from "../partie/progression.ts";
-import { accorder, FINE, NB, NOM_MONDE, nomTableau, texteCause, texteCompteurs } from "../textes.ts";
+import { cranOuvert, estEpreuve, plusieursCrans, reperes, tableauApres } from "../partie/progression.ts";
+import { accorder, FINE, NB, NOM_MONDE, nomComplet, texteCause, texteCompteurs } from "../textes.ts";
 
 /** Actions que seule la partie connaît. */
 export interface ActionsFin {
@@ -33,7 +33,7 @@ export function panneauVictoire(app: Application, etat: EtatPartie): HTMLElement
   return h("div", { classe: "fin nue gardee" },
     h("div", { classe: "actions" },
       bouton("Campagne", () => allerAuTableau(app, etat.tableau!)),
-      bouton("Suivant", () => app.jouerTableau(suivant), "plein", nomTableau(suivant))));
+      bouton("Suivant", () => app.jouerTableau(suivant), "plein", nomComplet(suivant, plusieursCrans(app.sauvegarde.resultats)))));
 }
 
 export function panneauDefaite(app: Application, etat: EtatPartie, a: ActionsFin): HTMLElement {

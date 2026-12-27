@@ -142,15 +142,14 @@ test("aucun argument n'est modifié, et l'aperçu suit la vraie première bille"
     return o;
   };
   const hasard = creerHasard(12);
-  for (let i = 0; i < 400; i++) {
-    // PV élevés : les billes suivantes ne changent pas le chemin de la première.
-    const etat = geler(etatAuHasard(hasard, 0.3, 200, i % 2 === 0));
+  for (let i = 0; i < 4000; i++) {
+    // PV faibles une fois sur deux : les billes suivantes cassent des briques que la première peut retrouver par un portail.
+    const etat = geler(etatAuHasard(hasard, 0.3, i % 4 < 2 ? 200 : 2, i % 2 === 0));
     const angle = entier(hasard, 0, 320);
     const apercu = moteur.apercu(etat, angle, 2);
     const { volee } = moteur.jouerTour(etat, angle);
     moteur.prochainCoup(etat);
     const reel = volee.trajets[0]!;
-    if (volee.evenements.some((e) => e.type === "contact" && e.cible === "brique" && e.pv === 0 && e.t < apercu.trajet.at(-3)!)) continue;
     assert.deepEqual(apercu.trajet, reel.slice(0, apercu.trajet.length));
     assert.ok(apercu.contacts.length <= 2);
     const contacts = volee.evenements.filter((e) => e.type === "contact" && e.bille === 0).slice(0, 2);

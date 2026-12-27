@@ -18,6 +18,8 @@ export interface Application {
   /** Bouton « Continuer » : une fin de partie que personne n'a vue (application tuée en pleine volée) passe d'abord. */
   continuer(id: IdTableau): void;
   finVue(mode: Mode): void;
+  /** À appeler quand une partie devient jouable ou cesse de l'être : pause, reprise, fiche, fin. */
+  signaler(): void;
   jouerInfini(nouvelle: boolean): void;
   jouerDefi(): void;
   /** Montre une fiche de pièce par-dessus l'écran courant. */

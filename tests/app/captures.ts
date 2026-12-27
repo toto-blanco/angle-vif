@@ -1,5 +1,6 @@
 /** Captures de tous les écrans : node tests/app/captures.ts [dossier] [filtre]. Ce n'est pas un test : elles se regardent. */
 import { mkdir } from "node:fs/promises";
+import { dateLocale, lacher, ouvrirDefi } from "../../src/app/partie/session.ts";
 import type { EtatPartie, IdTableau, Monde, Sauvegarde } from "../../src/contrat.d.ts";
 import { avancee, finirTour, avecInfini, avecTableau, contenu, FAIRPHONE, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PETIT, RACINE, tirer, viser } from "./aides.ts";
 import type { Page } from "./aides.ts";
@@ -68,6 +69,27 @@ function avecHistorique(s: Sauvegarde): Sauvegarde {
   return { ...s, defi: { ...s.defi, historique } };
 }
 
+/** Il reste à lâcher le dernier tir de la solution. */
+function avantVictoire(id: IdTableau, s: Sauvegarde): Sauvegarde {
+  const t = contenu.tableau(id);
+  const angles = t.solution.slice(0, -1);
+  return { ...s, parties: { ...s.parties, campagne: { etat: moteur.rejouer(moteur.creerPartie(t, "campagne"), angles), angles } } };
+}
+const gagner: Etape = async (page, taille) => {
+  await continuer(page, taille);
+  const { etat, angles } = (await lireSauvegardeDe(page)).parties.campagne!;
+  await tirer(page, taille, "campagne", contenu.tableau(etat.tableau!).solution[angles.length]!);
+  await finirTour(page);
+  await page.waitForTimeout(1300);
+};
+/** Un défi commencé hier et jamais fini. */
+function defiDeLaVeille(): Sauvegarde {
+  const d = new Date();
+  const base = avancee(4);
+  const s = ouvrirDefi(base, moteur, contenu, dateLocale(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)));
+  return lacher(s, moteur, "defi", 200).sauvegarde;
+}
+
 const prises: Prise[] = [
   { nom: "01-premier-lancement", sauvegarde: null, mener: async (p) => { await p.waitForTimeout(700); } },
   { nom: "02-accueil", sauvegarde: avancee(3), mener: async (p) => { await p.waitForTimeout(1000); } },
@@ -83,6 +105,11 @@ const prises: Prise[] = [
   { nom: "25-volee-monde-5", sauvegarde: auMonde(5), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 296); await p.waitForTimeout(1900); } },
   { nom: "26-deuxieme-tour", sauvegarde: auMonde(5), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 296); await finirTour(p); await p.waitForTimeout(500); } },
   { nom: "30-victoire", sauvegarde: auMonde(1), mener: async (p, t) => { await continuer(p, t); await jouerTout(p, t, contenu.tableau(tableauDuMonde(1)).solution); await p.waitForTimeout(700); } },
+  { nom: "33-victoire-monde-6", sauvegarde: avantVictoire("c0.6.10", avancee(6)), mener: gagner },
+  { nom: "34-victoire-cran-1", sauvegarde: avantVictoire("c1.3.9", avancee(3, 1)), mener: gagner },
+  { nom: "35-jeu-cran-1", sauvegarde: avecTableau(avancee(3, 1), "c1.3.10"), mener: continuer },
+  { nom: "06-accueil-cran-1", sauvegarde: avecTableau(avancee(3, 1), "c1.3.10"), mener: async (p) => { await p.waitForTimeout(1000); } },
+  { nom: "52-defi-nouveau-jour", sauvegarde: defiDeLaVeille(), mener: async (p) => { await p.click(bouton("Défi du jour")); await p.waitForTimeout(150); } },
   { nom: "31-defaite-tirs", sauvegarde: auMonde(4), mener: async (p, t) => { await continuer(p, t); await jouerTout(p, t, [160, 160, 20, 61, 100, 139, 203, 40]); await p.waitForTimeout(900); } },
   { nom: "27-danger", sauvegarde: ligneMenacee(), mener: async (p) => { await p.click(bouton("Infini")); await p.waitForTimeout(900); } },
   { nom: "32-defaite-ligne", sauvegarde: ligneMenacee(), mener: async (p, t) => { await p.click(bouton("Infini")); await p.waitForTimeout(500); await tirer(p, t, "infini", 0); await finirTour(p); await p.waitForTimeout(900); } },
@@ -99,7 +126,8 @@ const prises: Prise[] = [
   })),
 ];
 
-const tailles: readonly (readonly [string, Taille, number])[] = [["fairphone", FAIRPHONE, 2.625], ["360x640", PETIT, 2], ["430x930", GRAND, 2]];
+const MOYEN = { width: 390, height: 760 };
+const tailles: readonly (readonly [string, Taille, number])[] = [["fairphone", FAIRPHONE, 2.625], ["360x640", PETIT, 2], ["430x930", GRAND, 2], ["390x760", MOYEN, 2]];
 const voulues = process.env["TAILLES"]?.split(",") ?? ["fairphone", "360x640"];
 const n = await ouvrirNavigateur();
 try {

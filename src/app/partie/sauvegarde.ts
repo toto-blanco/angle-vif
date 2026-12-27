@@ -1,6 +1,9 @@
 /** Lecture et écriture de la sauvegarde. Une donnée abîmée n'empêche jamais de jouer : elle est mise de côté. */
-import { CLE_SAUVEGARDE, CLE_SECOURS } from "../../constantes.ts";
-import type { EtatPartie, IdTableau, Mode, PartieSuspendue, ResultatTableau, Sauvegarde } from "../../contrat.d.ts";
+import { CLE_SAUVEGARDE, CLE_SECOURS, NB_ANGLES, NOUVEAUTES, TABLEAUX_PAR_MONDE } from "../../constantes.ts";
+import type { ApiContenu, IdTableau, ResultatTableau, Sauvegarde } from "../../contrat.d.ts";
+import { controlerPartie, entre, estObjet, objet, tableauConnu } from "./controle.ts";
+import type { Objet } from "./controle.ts";
+import { reperes } from "./progression.ts";
 
 export interface Magasin {
   lire(cle: string): string | null;
@@ -17,7 +20,8 @@ export function sauvegardeNeuve(signature: string, effets = true): Sauvegarde {
   };
 }
 
-export function lireSauvegarde(magasin: Magasin, signature: string, effets = true): Sauvegarde {
+export function lireSauvegarde(magasin: Magasin, contenu: Pick<ApiContenu, "signature" | "tableau">, effets = true): Sauvegarde {
+  const { signature } = contenu;
   const texte = magasin.lire(CLE_SAUVEGARDE);
   if (texte === null) return sauvegardeNeuve(signature, effets);
   let brute: unknown = null;
@@ -30,7 +34,7 @@ export function lireSauvegarde(magasin: Magasin, signature: string, effets = tru
     magasin.ecrire(CLE_SECOURS, texte);
     return sauvegardeNeuve(signature, effets);
   }
-  return adapterAuContenu(completer(brute, signature), signature);
+  return adapterAuContenu(completer(brute, signature, tableauConnu(contenu.tableau)), signature);
 }
 
 export function ecrireSauvegarde(magasin: Magasin, s: Sauvegarde): void {
@@ -47,30 +51,32 @@ function adapterAuContenu(s: Sauvegarde, signature: string): Sauvegarde {
   return { ...s, contenu: signature, resultats, premiersEssais: [] };
 }
 
-type Objet = Record<string, unknown>;
-const estObjet = (v: unknown): v is Objet => typeof v === "object" && v !== null && !Array.isArray(v);
-const objet = (v: unknown): Objet => (estObjet(v) ? v : {});
 const booleen = (v: unknown, defaut: boolean): boolean => (typeof v === "boolean" ? v : defaut);
-const entier = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
-const textes = <T extends string>(v: unknown): readonly T[] => (Array.isArray(v) ? v.filter((x): x is T => typeof x === "string") : []);
+const entier = (v: unknown): number => (entre(v, 0, Number.MAX_SAFE_INTEGER) ? v : 0);
+const textes = <T extends string>(v: unknown, garder: (t: string) => boolean): readonly T[] =>
+  (Array.isArray(v) ? v.filter((x): x is T => typeof x === "string" && garder(x)) : []);
+const estDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const estCampagne = (id: string): boolean => entre(reperes(id as IdTableau)?.numero, 1, TABLEAUX_PAR_MONDE);
 
 /** Reprend champ par champ : une partie abîmée est perdue, pas la progression. */
-function completer(b: Objet, signature: string): Sauvegarde {
+function completer(b: Objet, signature: string, connu: (id: string) => boolean): Sauvegarde {
   const neuve = sauvegardeNeuve(signature);
   const [reglages, defi, infini, parties] = [objet(b["reglages"]), objet(b["defi"]), objet(b["infini"]), objet(b["parties"])];
   const courant = objet(defi["courant"]);
   const resultats: Partial<Record<IdTableau, ResultatTableau>> = {};
   for (const [id, v] of Object.entries(objet(b["resultats"]))) {
-    if (!estObjet(v)) continue;
+    if (!estObjet(v) || !estCampagne(id)) continue;
     const premier = v["premierEssai"];
     resultats[id as IdTableau] = {
       premierEssai: premier === "en-cours" || premier === "reussi" || premier === "rate" ? premier : "aucun",
       gagne: booleen(v["gagne"], false), essais: entier(v["essais"]),
-      anglesPremierEssai: Array.isArray(v["anglesPremierEssai"]) ? v["anglesPremierEssai"].filter((a): a is number => typeof a === "number") : [],
+      anglesPremierEssai: Array.isArray(v["anglesPremierEssai"]) ? v["anglesPremierEssai"].filter((a): a is number => entre(a, 0, NB_ANGLES - 1)) : [],
     };
   }
+  const defiCourant = estDate(courant["date"]) && typeof courant["tableau"] === "string" && connu(courant["tableau"])
+    ? { date: courant["date"], tableau: courant["tableau"] as IdTableau } : null;
   const historique: Record<string, "reussi" | "rate"> = {};
-  for (const [date, v] of Object.entries(objet(defi["historique"]))) if (v === "reussi" || v === "rate") historique[date] = v;
+  for (const [date, v] of Object.entries(objet(defi["historique"]))) if (estDate(date) && (v === "reussi" || v === "rate")) historique[date] = v;
   return {
     version: 1,
     contenu: typeof b["contenu"] === "string" ? b["contenu"] : signature,
@@ -78,24 +84,14 @@ function completer(b: Objet, signature: string): Sauvegarde {
       sons: booleen(reglages["sons"], neuve.reglages.sons), vibrations: booleen(reglages["vibrations"], neuve.reglages.vibrations),
       effets: booleen(reglages["effets"], neuve.reglages.effets),
     },
-    resultats, premiersEssais: textes(b["premiersEssais"]), nouveautesVues: textes(b["nouveautesVues"]),
-    defi: {
-      courant: typeof courant["date"] === "string" && typeof courant["tableau"] === "string"
-        ? { date: courant["date"], tableau: courant["tableau"] as IdTableau } : null,
-      utilises: textes(defi["utilises"]), historique,
-    },
+    resultats, premiersEssais: textes(b["premiersEssais"], estCampagne),
+    nouveautesVues: textes(b["nouveautesVues"], (n) => NOUVEAUTES.some((connue) => connue === n)),
+    defi: { courant: defiCourant, utilises: textes(defi["utilises"], (id) => id.startsWith("d.")), historique },
     infini: { record: entier(infini["record"]), parties: entier(infini["parties"]) },
-    parties: { campagne: partie(parties["campagne"], "campagne"), defi: partie(parties["defi"], "defi"), infini: partie(parties["infini"], "infini") },
+    parties: {
+      campagne: controlerPartie(parties["campagne"], "campagne", connu),
+      defi: controlerPartie(parties["defi"], "defi", (id) => id === defiCourant?.tableau),
+      infini: controlerPartie(parties["infini"], "infini", connu),
+    },
   };
-}
-
-function partie(v: unknown, mode: Mode): PartieSuspendue | null {
-  const etat = objet(objet(v)["etat"]);
-  const angles = objet(v)["angles"];
-  const issue = objet(etat["issue"])["etat"];
-  const saine = etat["mode"] === mode && Array.isArray(etat["pieces"]) && Array.isArray(angles)
-    && typeof etat["tirX"] === "number" && typeof etat["billes"] === "number" && typeof etat["tirsJoues"] === "number"
-    && estObjet(etat["compteurs"]) && (issue === "en-cours" || issue === "gagnee" || issue === "perdue")
-    && (mode === "infini" ? estObjet(etat["infini"]) : typeof etat["tableau"] === "string" && typeof etat["tirsRestants"] === "number");
-  return saine ? { etat: etat as unknown as EtatPartie, angles: angles as number[] } : null;
 }

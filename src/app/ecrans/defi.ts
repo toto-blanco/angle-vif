@@ -3,18 +3,22 @@ import { contenu } from "../branchement.ts";
 import { ACCENT_MONDE } from "../couleurs.ts";
 import { bouton, h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
-import { etatDefi } from "../partie/session.ts";
+import { etatDefi, jourSuivant, prochainDefi } from "../partie/session.ts";
 import { mondeDe } from "../partie/progression.ts";
 import { accorder, dateEnClair, FINE, MOIS } from "../textes.ts";
 import { barre, miniature } from "./communs.ts";
 
 /** Le défi est normalement déjà figé pour la journée quand cet écran s'affiche. mois = 0 : mois du défi ; -1 : le précédent… */
-export function ecranDefi(app: Application, mois = 0): HTMLElement {
+export function ecranDefi(app: Application, mois = 0, avis: string | null = null): HTMLElement {
   const { defi } = app.sauvegarde;
   const courant = defi.courant;
+  const aujourdhui = app.aujourdhui();
+  const prochain = prochainDefi(app.sauvegarde, aujourdhui);
+  const annonceProchain = `Le prochain arrive ${prochain === jourSuivant(aujourdhui, 1) ? "demain" : dateEnClair(prochain)}.`;
   if (!courant) {
     return h("div", { classe: "ecran defi" }, barre("Défi du jour", () => app.aller("accueil")),
-      h("p", { classe: "vide", texte: "Aucun défi ne convient encore aux pièces que tu connais. Avance dans la campagne pour en ouvrir." }));
+      h("p", { classe: "vide", texte: defi.historique[aujourdhui] ? `Le défi du jour est déjà joué. ${annonceProchain}`
+        : "Aucun défi ne convient encore aux pièces que tu connais. Avance dans la campagne pour en ouvrir." }));
   }
   const etat = etatDefi(app.sauvegarde);
   app.teinter(ACCENT_MONDE[mondeDe(courant.tableau)]);
@@ -23,13 +27,14 @@ export function ecranDefi(app: Application, mois = 0): HTMLElement {
   const resultats = Object.values(defi.historique);
   const reussis = resultats.filter((r) => r === "reussi").length;
 
-  const annonce = etat === "reussi" ? "Réussi. Le prochain arrive demain."
-    : etat === "rate" ? "Raté. Le prochain arrive demain."
+  const annonce = etat === "reussi" ? `Réussi. ${annonceProchain}`
+    : etat === "rate" ? `Raté. ${annonceProchain}`
       : etat === "en-cours" ? `${accorder(app.sauvegarde.parties.defi?.etat.tirsRestants ?? 0, "tir restant", "tirs restants")}. Un seul essai.`
         : `${accorder(tableau.tirs, "tir")}, ${accorder(tableau.billes, "bille")}. Un seul essai.`;
 
   const page = h("div", { classe: "ecran defi" },
     barre("Défi du jour", () => app.aller("accueil")),
+    avis ? h("p", { classe: "avis", texte: avis, attributs: { role: "status" } }) : null,
     h("div", { classe: "defi-tete" },
       h("h2", { texte: clair.charAt(0).toUpperCase() + clair.slice(1) }),
       h("p", { texte: annonce })),
@@ -40,7 +45,7 @@ export function ecranDefi(app: Application, mois = 0): HTMLElement {
     h("div", { classe: "bas-ecran" },
       etat === "a-jouer" ? bouton("Jouer le défi", () => app.jouerDefi(), "plein")
         : etat === "en-cours" ? bouton("Reprendre le défi", () => app.jouerDefi(), "plein")
-          : bouton("Revoir le plateau", () => app.jouerDefi(), "contour")),
+          : app.sauvegarde.parties.defi ? bouton("Revoir le plateau", () => app.jouerDefi(), "contour") : null),
   );
   return page;
 }

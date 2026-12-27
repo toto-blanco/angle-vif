@@ -58,7 +58,7 @@ const dessins: Readonly<Record<string, readonly string[]>> = {
   anneau: [
     ".WW.WW. W.....W W.aaa.W ..aca.. W.aaa.W W.....W .nW.Wn.",
     ".3nnn4. 3.....4 n..a..n n.aca.n n..a..n 2.....1 .2n.n1.",
-    ".WWWWW. .W...W. ...c... .W.a.W. .W...W. n.....n .n.f.n.",
+    ".WWWWW. .W...W. ...c... .W.a.W. .W...W. nn...nn .nnfnn.",
     ".fffff. .f...f. .f.c.f. .f...f. .ff.ff. ....... n..o..n",
     "nnnnn.. n...n.a n.c...a n...n.a nnnnn.. ....... .n.f.n.",
     "..nnn.. .n.a.n. n.a.a.n .n.a.n. ..nnn.. ....... f..f..f",
@@ -110,6 +110,44 @@ const dessins: Readonly<Record<string, readonly string[]>> = {
     ".WWWWW. 2.aaa.1 ..aca.. .n...n. n.....n ...f... .......",
     ".aaa... aacan.. 7WWWW8. ......n .n.n.nn n...... .......",
     "n..c..n nn...nn ..7W8.. .aaaaa. .a...a. ....... f.....f",
+  ],
+  croix: [
+    "n.....n fn...nf .an.na. ..ncn.. .an.na. fn...nf n.....n",
+    "..3.4.. ..n.n.. 3nn.nn4 f..c..f 2nn.nn1 ..n.n.. ..2.1..",
+    ".nn.... .fn..nn ..na.fn ...c... nf.an.. nn..nf. ....nn.",
+    "n..f..n ...n... ..nWn.. fnW.Wnf ..nWn.. ...n... n..f..n",
+    ".n...n. nfn.nfn .n...n. ...n... ..nfn.. ...n... n.....n",
+    "4.n.n.3 .4n.n3. ...c... nn...nn ...a... .1n.n2. 1.n.n.2",
+    ".n...n. fn.a.nf .n...n. .n.c.n. .n...n. fn.a.nf .n...n.",
+  ],
+  vague: [
+    ".nn..n. n..nn.n ....... .ff..f. f..ff.f ....... .nn..n.",
+    ".3n4... 3n.n4.3 n...n3n ....... .3f4... 3f.f4.3 f...f3f",
+    "nn...nn .nn.nn. ..n.n.. .nn.nn. nn...nn fn...nf .n...n.",
+    "ff..... nnn...n .nnn.nn ..nnnn. ...nn.. a.....a .a...a.",
+    ".WW.... a..W..n a.a.WWn ....aan ff..... nff.n.. ..nff.n",
+    "...nnn. ..nnn.. .fff... .nnnn.. ...ff.. ..nn... .nn....",
+    "..3nn1. .3nn1.. 3nnnn1. ...3n1. ..3n1.. .3n1... .n.....",
+    "nn...nn .nn.nn. ff...ff .nn.nn. ..n.n.. .n...n. n.....n",
+    "n...n.. nn.nfn. .nnn.nn ..n...n ....... f..f..f .n...n.",
+    "W...... .aWW... ..a.WW. .....aW nn...a. .nn...n ...nn.n",
+  ],
+  temple: [
+    ".3nnn4. 3nn.nn4 ....... f.n.n.f n.a.a.n n.n.n.n .......",
+    "...f... .f.n.f. .n.n.n. nn.n.nn nn.a.nn ....... .......",
+    ".nnfnn. W.n.n.W ...a... W.a.a.W ..n.n.. W.....W .n.n.n.",
+    "nnn.nnn fan.naf n.n.n.n nnn.nnn ....... ..n.n.. .......",
+    ".nnnnn. .n...n. fn.a.nf .n.c.n. .n...n. nn...nn .......",
+    "f...f.. n.n.n.n n.n.n.n n.a...a ..f.n.f ....n.. .n....n",
+    "..nnn.. .n...n. fnn.nnf n.....n n..a..n n.a.a.n .......",
+  ],
+  losange: [
+    "..3n4.. .3n.n4. 3n.c.n4 2n...n1 .2n.n1. ..2n1.. n.....n",
+    "34...34 21...21 ...n... .34.34. .21.21. ...f... n..n..n",
+    "34..... 21.34.. ...21.n nn...34 .nf..21 ..nn... n...nn.",
+    "...n... ..3n4.. .3nWn4. .n.W.n. .2nWn1. ..2n1.. ...n...",
+    ".3n.n4. 3nn.nn4 ....... 2nn.nn1 .2n.n1. ..a.a.. n.....n",
+    ".3n4.n. .2n1.n. n.....n .n.3n4. .n.2n1. ....... f..f..f",
   ],
 };
 
@@ -190,8 +228,8 @@ function biseauter(g: (Cellule | null)[], symetrique: boolean, combien: number, 
     const c = g[k];
     if (c?.nature !== "simple" || c.forme !== "carre") continue;
     const plein = [0, 1, 2, 3].map((cote) => { const v = voisin(k, cote); return v >= 0 && g[v] !== null; });
-    // Au moins un côté plein, et les deux côtés de l'hypoténuse libres.
-    const possibles = FORMES.filter((_, i) => {
+    // Au moins un côté plein, et les deux côtés de l'hypoténuse libres. Une brique isolée (damier) se taille comme on veut.
+    const possibles = plein.every((p) => !p) ? FORMES : FORMES.filter((_, i) => {
       const [v, h] = [[0, 3], [0, 1], [2, 1], [2, 3]][i] as [number, number];
       return (plein[v] || plein[h]) && !plein[(v + 2) % 4] && !plein[(h + 2) % 4];
     });

@@ -70,7 +70,7 @@ const jumeau = new Int32Array(NB_CASES);
 let cassees = 0;
 
 /** Préparer la recherche de contacts : cases occupées par rangée, portails reliés. */
-export function preparer(p: Plateau): void {
+function preparer(p: Plateau): void {
   nbNoeuds = 0;
   cassees = 0;
   let premier0 = -1, premier1 = -1;
@@ -520,46 +520,4 @@ function finirEnVol(trace: Trace, billes: number, gagnante: number, t: number): 
     trace.trajets[i]!.push(t, nX[n]! + s * nDx[n]!, nY[n]! + s * nDy[n]!);
   }
   trace.evenements.push({ type: "victoire", t });
-}
-
-// ── Aperçu ──
-
-export interface ContactApercu { x: number; y: number; cible: CibleContact; piece: number | null }
-
-/** Trajet de la première bille seule, jusqu'à « nombre » rebonds. p est modifié : lui passer une copie. */
-export function tracerPremiereBille(
-  p: Plateau, tirX: number, dx: number, dy: number, nombre: number,
-): { trajet: number[]; contacts: ContactApercu[] } {
-  preparer(p);
-  const trajet = [0, tirX, SOL];
-  const contacts: ContactApercu[] = [];
-  let n = creerNoeud(tirX, SOL, dx, dy, 0, -1);
-  for (let sansCoup = 1; ; sansCoup++) {
-    chercher(p, n);
-    const enfant = cEnfant[n]!, type = cType[n]!, t = nDistance[enfant]!;
-    const x = nX[enfant]!, y = nY[enfant]!;
-    if (type === PASSAGE) trajet.push(t, nX[n]! + cS[n]! * nDx[n]!, nY[n]! + cS[n]! * nDy[n]!);
-    trajet.push(t, x, y);
-    if (type === AU_SOL) break;
-    if (type === PASSAGE) {
-      // Même règle qu'en volée : une bille qui tourne entre deux portails finit par tomber.
-      if (sansCoup >= CONTACTS_SANS_DEGAT_MAX) { trajet.push(t + SOL - y, x, SOL); break; }
-    } else {
-      const k = cCase[n]!;
-      const code = type === PIECE ? p.code[k]! : 0;
-      const cible = type === BORD ? "bord" : (code & 7) === MUR ? "mur" : cBlinde[n] === 1 ? "blindage" : "brique";
-      contacts.push({ x, y, cible, piece: type === PIECE ? p.id[k]! : null });
-      if (contacts.length === nombre) break;
-      if (cible === "brique") {
-        sansCoup = 0;
-        if (--p.pv[k]! === 0) {
-          p.code[k] = VIDE;
-          const colonne = k % COLONNES;
-          masque[(k - colonne) / COLONNES]! &= ~(1 << colonne);
-        }
-      }
-    }
-    n = enfant;
-  }
-  return { trajet, contacts };
 }

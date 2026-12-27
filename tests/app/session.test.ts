@@ -4,7 +4,7 @@ import { CLE_SAUVEGARDE, CLE_SECOURS } from "../../src/constantes.ts";
 import type { ApiContenu, IdTableau, Sauvegarde } from "../../src/contrat.d.ts";
 import { lireSauvegarde, sauvegardeNeuve } from "../../src/app/partie/sauvegarde.ts";
 import type { Magasin } from "../../src/app/partie/sauvegarde.ts";
-import { dateLocale, etatDefi, lacher, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, rangerFin, recommencer } from "../../src/app/partie/session.ts";
+import { dateLocale, etatDefi, lacher, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, prochainDefi, rangerFin, recommencer } from "../../src/app/partie/session.ts";
 import { moteur } from "../../src/moteur/index.ts";
 import { tableauxExemples } from "../../src/exemples/tableaux.ts";
 
@@ -82,7 +82,7 @@ test("CA-14 : le défi est figé pour la journée, et un seul essai", () => {
   while (s.parties.defi!.etat.issue.etat === "en-cours") s = tirer(s, 160, "defi");
   assert.equal(etatDefi(s), "rate");
   assert.equal(ouvrirDefi(s, moteur, contenu, "2026-12-27"), s, "aucune nouvelle partie le même jour");
-  assert.equal(ouvrirDefi(s, moteur, contenu, "2026-12-20"), s, "la date qui recule garde le dernier défi");
+  assert.equal(ouvrirDefi(s, moteur, contenu, "2026-12-25"), s, "la date qui recule un peu garde le dernier défi");
   assert.deepEqual(s.premiersEssais, [], "le défi n'entre pas dans les statistiques");
 });
 
@@ -92,6 +92,52 @@ test("défi : commencé puis abandonné, il est raté ; jamais commencé, il ne 
   const suite = ouvrirDefi(tirer(veille, 160, "defi"), moteur, contenu, "2026-12-27");
   assert.deepEqual(suite.defi.historique, { "2026-12-26": "rate" });
   assert.equal(suite.defi.courant!.tableau, "d.1.2");
+});
+
+test("M5 : horloge avancée de deux mois puis corrigée : la date réelle reprend la main, sans second essai", () => {
+  const finir = (s: Sauvegarde): Sauvegarde => {
+    while (s.parties.defi!.etat.issue.etat === "en-cours") s = tirer(s, 160, "defi");
+    return s;
+  };
+  let s = finir(ouvrirDefi(neuve(), moteur, contenu, "2027-01-02"));
+  s = finir(ouvrirDefi(s, moteur, contenu, "2027-03-01"));
+  assert.equal(ouvrirDefi(s, moteur, contenu, "2027-01-02"), s, "le 2 janvier est déjà joué : rien ne s'ouvre");
+  assert.equal(prochainDefi(s, "2027-01-02"), "2027-01-03");
+  const corrige = ouvrirDefi(s, moteur, contenu, "2027-01-03");
+  assert.equal(corrige.defi.courant!.date, "2027-01-03");
+  assert.equal(etatDefi(corrige), "a-jouer");
+  assert.equal(corrige.defi.historique["2027-03-01"], "rate", "aucun résultat n'est effacé");
+  assert.equal(ouvrirDefi(corrige, moteur, contenu, "2027-03-01"), corrige, "ni rejoué quand cette date arrive vraiment");
+});
+
+test("M5 : le prochain défi annoncé est bien celui qui s'ouvrira", () => {
+  const s = ouvrirDefi(neuve(), moteur, contenu, "2026-12-27");
+  assert.equal(prochainDefi(s, "2026-12-27"), "2026-12-28");
+  assert.equal(prochainDefi(s, "2026-12-26"), "2026-12-28");
+  assert.equal(prochainDefi(s, "2026-12-25"), "2026-12-28");
+  for (const jour of ["2026-12-25", "2026-12-26", "2026-12-27"]) {
+    assert.equal(ouvrirDefi(s, moteur, contenu, prochainDefi(s, jour)).defi.courant!.date, prochainDefi(s, jour));
+  }
+});
+
+test("M6 : aucune partie réelle n'est prise pour une sauvegarde abîmée", () => {
+  const verifier = (s: Sauvegarde): void => {
+    const lue = lireSauvegarde({ lire: () => JSON.stringify(s), ecrire: () => undefined }, contenu);
+    assert.deepEqual(lue, s);
+  };
+  let angle = 7;
+  const suivant = (): number => (angle = (angle * 73 + 41) % 321);
+  for (const { id } of tableauxExemples) {
+    let s = ouvrirTableau(neuve(), moteur, contenu, id);
+    for (verifier(s); s.parties.campagne!.etat.issue.etat === "en-cours"; verifier(s)) s = tirer(s, suivant());
+  }
+  let fins = 0;
+  for (let graine = 1; graine <= 25; graine++) {
+    let s = ouvrirInfini(neuve(), moteur, graine, true);
+    for (verifier(s); s.parties.infini!.etat.issue.etat === "en-cours"; verifier(s)) s = tirer(s, suivant(), "infini");
+    fins++;
+  }
+  assert.equal(fins, 25);
 });
 
 test("défi : réserve épuisée, la liste repart du tableau tiré", () => {
@@ -104,7 +150,7 @@ test("sauvegarde illisible ou d'une autre version : mise de côté, on repart de
   for (const texte of ["{abîmé", "null", '{"version":2}']) {
     const donnees = new Map([[CLE_SAUVEGARDE, texte]]);
     const magasin: Magasin = { lire: (c) => donnees.get(c) ?? null, ecrire: (c, v) => void donnees.set(c, v) };
-    assert.deepEqual(lireSauvegarde(magasin, "essai"), neuve());
+    assert.deepEqual(lireSauvegarde(magasin, contenu), neuve());
     assert.equal(donnees.get(CLE_SECOURS), texte);
   }
 });
@@ -112,17 +158,17 @@ test("sauvegarde illisible ou d'une autre version : mise de côté, on repart de
 test("une partie abîmée est abandonnée sans toucher à la progression", () => {
   const s = tirer(ouvrirTableau(neuve(), moteur, contenu, "c0.1.6"), 160);
   const abimee = JSON.stringify({ ...s, parties: { ...s.parties, campagne: { etat: { mode: "campagne" }, angles: [] } } });
-  const lue = lireSauvegarde({ lire: () => abimee, ecrire: () => undefined }, "essai");
+  const lue = lireSauvegarde({ lire: () => abimee, ecrire: () => undefined }, contenu);
   assert.equal(lue.parties.campagne, null);
   assert.deepEqual(lue.resultats, s.resultats);
-  const saine = lireSauvegarde({ lire: () => JSON.stringify(s), ecrire: () => undefined }, "essai");
+  const saine = lireSauvegarde({ lire: () => JSON.stringify(s), ecrire: () => undefined }, contenu);
   assert.deepEqual(saine, s, "aller-retour sans perte");
 });
 
 test("contenu changé : les victoires restent, les premiers essais repartent", () => {
   let s = ouvrirTableau(neuve(), moteur, contenu, "c0.1.6");
   for (const angle of tableau.solution) s = tirer(s, angle);
-  const lue = lireSauvegarde({ lire: () => JSON.stringify(s), ecrire: () => undefined }, "autre");
+  const lue = lireSauvegarde({ lire: () => JSON.stringify(s), ecrire: () => undefined }, { ...contenu, signature: "autre" });
   assert.deepEqual(lue.resultats["c0.1.6"], { premierEssai: "aucun", gagne: true, essais: 1, anglesPremierEssai: [] });
   assert.deepEqual([lue.premiersEssais, lue.contenu], [[], "autre"]);
 });

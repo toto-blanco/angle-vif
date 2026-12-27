@@ -17,7 +17,7 @@ export const PHRASE_MONDE: Readonly<Record<Monde, string>> = {
   5: "Des briques qui rendent des PV à leurs voisines.",
   6: "Des briques qui avancent. Aucune ne doit atteindre la ligne.",
 };
-export const NOM_CRAN: Readonly<Record<Cran, string>> = { 0: "Départ", 1: "Cran 1", 2: "Cran 2" };
+export const NOM_CRAN: Readonly<Record<Cran, string>> = { 0: "Départ", 1: `Cran${NB}1`, 2: `Cran${NB}2` };
 export const PHRASE_CRAN: Readonly<Record<Cran, string>> = {
   0: "", 1: "L’aperçu s’arrête au premier contact.", 2: "Aperçu court, et un tir de moins.",
 };
@@ -27,6 +27,17 @@ export function nomTableau(id: IdTableau): string {
   if (!ici) return "Défi du jour";
   return `${NOM_MONDE[mondeDe(id)]}${NB}${estEpreuve(ici.numero) ? "Épreuve" : ici.numero}`;
 }
+
+/**
+ * Cran d'un tableau de campagne, à dire partout où l'on nomme le tableau : les six mondes portent le même nom à chaque cran.
+ * Chaîne vide pour un défi, et au départ tant qu'aucun autre cran n'est ouvert.
+ */
+export function nomCran(id: IdTableau, plusieurs: boolean): string {
+  const ici = reperes(id);
+  return ici && (ici.cran > 0 || plusieurs) ? NOM_CRAN[ici.cran] : "";
+}
+/** « Cran 1, Arêtes 3 ». */
+export const nomComplet = (id: IdTableau, plusieurs: boolean): string => [nomCran(id, plusieurs), nomTableau(id)].filter(Boolean).join(", ");
 
 const NOM_BRIQUE: Readonly<Record<Brique["type"], string>> = { simple: "brique", blindee: "blindée", soigneuse: "soigneuse", marcheuse: "marcheuse" };
 

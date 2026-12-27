@@ -25,8 +25,11 @@ printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="nom">%s
 sed -e "s/@PAQUET@/$PAQUET/" -e "s/@CODE@/$CODE/" -e "s/@VERSION@/$VERSION/" AndroidManifest.xml > "$T/AndroidManifest.xml"
 
 find src -name '*.java' > "$T/sources"
+mkdir -p "$T/souches"   # classes postérieures au SDK 23 : pour compiler seulement, hors de l'APK
+javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$SDK" \
+  -d "$T/souches" $(find souches -name '*.java')
 javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 \
-  -classpath "$SDK" -bootclasspath "$SDK" -d "$T/classes" @"$T/sources"
+  -classpath "$T/souches" -bootclasspath "$SDK" -d "$T/classes" @"$T/sources"
 (cd "$T/classes" && dalvik-exchange --dex --min-sdk-version=26 --output="$T/classes.dex" .)
 
 aapt package -f -M "$T/AndroidManifest.xml" -S "$T/res" -A "$T/assets" -I "$SDK" -0 arsc -F "$T/brut.apk"

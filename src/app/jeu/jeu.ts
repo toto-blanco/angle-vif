@@ -7,11 +7,11 @@ import { accentDe } from "../couleurs.ts";
 import { h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
 import { lacher } from "../partie/session.ts";
-import { mondeDe, reperes } from "../partie/progression.ts";
+import { mondeDe, plusieursCrans, reperes } from "../partie/progression.ts";
 import type { Habillage } from "../rendu/fond.ts";
 import { calculerGeometrie, versPlateau } from "../rendu/geometrie.ts";
 import { Scene } from "../rendu/scene.ts";
-import { accorder, FINE, NB, nomTableau } from "../textes.ts";
+import { accorder, FINE, NB, nomCran, nomTableau } from "../textes.ts";
 import { allerAuTableau, enseigneVictoire, ouverture, panneauDefaite, panneauVictoire } from "./fin.ts";
 import type { ActionsFin } from "./fin.ts";
 import { Geste } from "./geste.ts";
@@ -19,6 +19,8 @@ import { feuillePause } from "./pause.ts";
 
 /** Les boutons de fin restent sourds un instant : un doigt qui accélérait ne doit pas les presser. */
 const GARDE_FIN = 280;
+/** Un appui posé si tôt après la fin d'un tour visait sans doute à l'accélérer. */
+const APRES_TOUR = 600;
 
 export class Jeu {
   private readonly app: Application;
@@ -39,6 +41,9 @@ export class Jeu {
   private finAffichee = false;
   private aAtteintPlateau = false;
   private vagueMenacee = false;
+  /** Instant où le dernier tour s'est terminé à l'écran. */
+  private finTour = -Infinity;
+  private enVeille = false;
   private readonly types = new Map<IdPiece, Piece["type"]>();
 
   constructor(app: Application, racine: HTMLElement, voile: HTMLElement) {
@@ -61,6 +66,7 @@ export class Jeu {
     });
     this.geste = new Geste(this.plateau, {
       accueil: () => this.accueilGeste(),
+      pret: () => this.jouable && !this.scene.occupee,
       accelerer: (actif) => { this.scene.rapide = actif; },
       viser: (point) => this.viser(point),
       relacher: (angle) => this.relacher(angle),
@@ -72,6 +78,10 @@ export class Jeu {
   get enPause(): boolean { return this.voile.childElementCount > 0; }
   get finie(): boolean { return this.finAffichee; }
   get modeCourant(): Mode { return this.mode; }
+  /** La partie est à l'écran, sans panneau par-dessus, et n'est pas finie. */
+  get jouable(): boolean {
+    return this.visible && !this.enVeille && !this.enPause && !this.finAffichee && this.etat?.issue.etat === "en-cours";
+  }
 
   /** Affiche la partie enregistrée de ce mode, où qu'elle en soit. fiches = false : on réessaie, rien ne doit retarder la visée. */
   ouvrir(mode: Mode, fiches: boolean): void {
@@ -105,12 +115,16 @@ export class Jeu {
 
   /** Met tout en attente quand l'application passe au second plan. */
   suspendre(): void {
+    this.enVeille = true;
     this.geste.oublier();
     this.scene.pause();
     if (this.etat?.issue.etat === "en-cours" && !this.enPause) this.pause();
+    this.app.signaler();
   }
   reprendre(): void {
+    this.enVeille = false;
     if (!this.enPause) this.scene.reprendre();
+    this.app.signaler();
   }
 
   pause(): void {
@@ -122,7 +136,7 @@ export class Jeu {
     const tableau = this.etat.tableau;
     const premier = tableau && this.mode === "campagne" ? this.app.sauvegarde.resultats[tableau]?.premierEssai === "en-cours" : false;
     this.voile.replaceChildren(feuillePause(this.app, {
-      mode: this.mode, titre: this.nomPartie(),
+      mode: this.mode, titre: [this.cranJoue(), this.nomPartie()].filter(Boolean).join(", "),
       note: premier ? "Recommencer ou changer de tableau comptera cet essai comme raté." : null,
       reprendre: () => this.finPause(),
       recommencer: commence && this.mode !== "defi" ? () => { this.voile.replaceChildren(); this.recommencer(); } : null,
@@ -137,11 +151,14 @@ export class Jeu {
       },
       fiche: (piece) => this.app.fiche(piece, () => { this.voile.replaceChildren(); this.pause(); }),
     }));
+    this.app.signaler();
   }
 
+  /** Retire la pause ou la fiche et relance la scène, quelle que soit la raison qui l'avait arrêtée. */
   finPause(): void {
     this.voile.replaceChildren();
     this.scene.reprendre();
+    this.app.signaler();
   }
 
   // ───────────── Affichage ─────────────
@@ -149,6 +166,11 @@ export class Jeu {
   private nomPartie(): string {
     if (this.mode === "infini") return "Infini";
     return this.mode === "defi" ? "Défi du jour" : nomTableau(this.etat!.tableau!);
+  }
+
+  /** « Cran 1 », ou rien tant qu'un seul cran est ouvert. */
+  private cranJoue(): string {
+    return this.mode === "campagne" ? nomCran(this.etat!.tableau!, plusieursCrans(this.app.sauvegarde.resultats)) : "";
   }
 
   private habillage(etat: EtatPartie): Habillage {
@@ -189,7 +211,8 @@ export class Jeu {
     const tirs = etat.tirsRestants;
     this.titre.textContent = this.nomPartie();
     const record = this.app.sauvegarde.infini.record;
-    this.precision.textContent = this.mode === "infini" && record > 0 ? `Record${NB}${record}` : accorder(etat.billes, "bille");
+    this.precision.textContent = this.mode === "infini" && record > 0 ? `Record${NB}${record}`
+      : [this.cranJoue(), accorder(etat.billes, "bille")].filter(Boolean).join(", ");
     if (tirs === null) {
       this.nombre.textContent = String(etat.infini?.vague ?? 0);
       this.mot.textContent = (etat.infini?.vague ?? 0) > 1 ? "vagues" : "vague";
@@ -218,7 +241,7 @@ export class Jeu {
     const inconnue = presentes.find((n) => !this.app.sauvegarde.nouveautesVues.includes(n));
     if (!inconnue) return;
     this.geste.oublier();
-    this.app.fiche(inconnue, () => { this.voile.replaceChildren(); this.presenterNouveautes(); });
+    this.app.fiche(inconnue, () => { this.finPause(); this.presenterNouveautes(); });
   }
 
   // ───────────── Tour ─────────────
@@ -233,7 +256,8 @@ export class Jeu {
     if (!this.etat || this.finAffichee || this.enPause) return "rien";
     if (this.scene.enPhase) return "enchainer";
     if (this.scene.occupee) return "accelerer";
-    return this.etat.issue.etat === "en-cours" ? "viser" : "rien";
+    if (this.etat.issue.etat !== "en-cours") return "rien";
+    return performance.now() - this.finTour < APRES_TOUR ? "enchainer" : "viser";
   }
 
   private viser(doigt: Point): IndiceAngle | null {
@@ -280,6 +304,7 @@ export class Jeu {
 
   private finirTour(tour: ResultatTour, avant: Application["sauvegarde"]): void {
     const etat = tour.apres;
+    this.finTour = performance.now();
     if (etat.issue.etat === "en-cours") {
       this.afficher(etat, false, tour.volee.angle);
       if (this.mode === "infini") this.presenterNouveautes();
@@ -304,6 +329,7 @@ export class Jeu {
     this.finAffichee = true;
     this.noter("fin");
     this.app.finVue(this.mode);
+    this.app.signaler();
     this.geste.oublier();
     this.dire("");
     const tableau = etat.tableau;
@@ -317,11 +343,10 @@ export class Jeu {
     if (etat.issue.etat === "gagnee") {
       const g = this.scene.geometrie;
       const enseigne = enseigneVictoire(etat, actions, this.habillage(etat).accent, g.largeur - 60);
-      enseigne.style.top = `${g.haut + g.cellule * RANGEES * 0.27}px`;
       this.plateau.append(enseigne);
       panneau = panneauVictoire(this.app, etat);
+      this.scene.feter(enDirect);
       if (enDirect) {
-        this.scene.feter();
         sons.victoire();
         vibrations.victoire();
       }
@@ -347,6 +372,11 @@ export class Jeu {
     const panneau = this.racine.querySelector<HTMLElement>(".fin");
     if (!panneau) return;
     const g = this.scene.geometrie;
+    // On repart de la taille normale : la fenêtre a pu grandir depuis le dernier cadrage.
+    this.plateau.style.transform = "";
+    this.entete.style.visibility = "";
+    const enseigne = this.plateau.querySelector<HTMLElement>(".enseigne");
+    if (enseigne) enseigne.style.top = `${g.haut + g.cellule * RANGEES * 0.27}px`;
     const place = g.hauteur - panneau.offsetHeight - 8;
     const debord = g.sol - place;
     if (debord <= 0) return;

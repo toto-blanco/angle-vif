@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { distance, silhouette } from "../../outils/gabarits.ts";
+import { contourDe, differenceVisible, pairesTropProches } from "../../outils/variete.ts";
 import { NOUVEAUTES } from "../../src/constantes.ts";
 import type { Cran, IdTableau, Monde } from "../../src/contrat.d.ts";
 import { contenu } from "../../src/contenu/index.ts";
+import { moteur } from "../../src/moteur/index.ts";
 import donnees from "../../src/contenu/tableaux.json" with { type: "json" };
 
 const CRANS: readonly Cran[] = [0, 1, 2], MONDES: readonly Monde[] = [1, 2, 3, 4, 5, 6];
@@ -54,6 +56,18 @@ test("CA-10 : deux tableaux d'un monde diffèrent sur au moins 40 % des cases oc
     const formes = idsDuMonde(monde).map((id) => ({ id, s: silhouette(contenu.tableau(id).pieces) }));
     formes.forEach((a, i) => formes.slice(i + 1).forEach((b) => assert.ok(distance(a.s, b.s) >= 0.4, `${a.id} et ${b.id}`)));
   }
+});
+
+test("variété : aucune silhouette ne revient, même en miroir ou dans un autre monde", () => {
+  // Sur des cas connus d'abord : un miroir, puis un simple changement de type, ne font pas un nouveau tableau.
+  const contour = (grille: string) => contourDe(moteur.lireGrille(grille));
+  const depart = contour("5 . 7a . . . ./. 9c # . . . .");
+  assert.equal(differenceVisible(depart, contour(". . . . 7b . 5/. . . . # 9d .")), 0);
+  assert.equal(differenceVisible(depart, contour("S5 . 7a . . . ./. 9c B4> . . . .")), 0);
+  assert.equal(differenceVisible(depart, contour("5 . 7 . . . ./. 9c # . . . .")), 0.25);
+
+  const tous = MONDES.flatMap(idsDuMonde).map((id) => ({ id, contour: contourDe(contenu.tableau(id).pieces) }));
+  assert.deepEqual(pairesTropProches(tous), []);
 });
 
 test("le défi du jour est stable, admissible, et sans répétition avant épuisement", () => {

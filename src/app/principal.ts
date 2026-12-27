@@ -14,9 +14,14 @@ import type { Fiche } from "./jeu/fiche.ts";
 import { Jeu } from "./jeu/jeu.ts";
 import { frontiere, idCampagne, reperes } from "./partie/progression.ts";
 import { ecrireSauvegarde, lireSauvegarde } from "./partie/sauvegarde.ts";
-import { dateLocale, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, rangerFin, recommencer } from "./partie/session.ts";
-import { magasin, Vibrations } from "./pont.ts";
+import { dateLocale, etatDefi, marquerVues, ouvrirDefi, ouvrirInfini, ouvrirTableau, rangerFin, recommencer } from "./partie/session.ts";
+import { magasin, signalerEnJeu, Vibrations } from "./pont.ts";
 import { Sons } from "./sons.ts";
+import { dateEnClair, FINE } from "./textes.ts";
+import { garderLesBoutons } from "./toucher.ts";
+
+const GARDE_FICHE = 280;
+const JOUR_CHANGE = `Le jour a changé${FINE}: voici un nouveau défi.`;
 
 class AngleVif implements Application {
   sauvegarde: Sauvegarde;
@@ -31,7 +36,7 @@ class AngleVif implements Application {
 
   constructor() {
     const calme = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.sauvegarde = lireSauvegarde(magasin, contenu.signature, !calme);
+    this.sauvegarde = lireSauvegarde(magasin, contenu, !calme);
     this.appliquerReglages();
     this.lieu = frontiere(this.sauvegarde.resultats);
     this.jeu = new Jeu(this, trouver("jeu"), this.voile);
@@ -58,16 +63,21 @@ class AngleVif implements Application {
     if (!sons) this.sons.endormir();
   }
 
-  aller(ecran: Ecran): void {
-    if (ecran === "defi") this.preparerDefi();
+  aller(ecran: Ecran, avis: string | null = null): void {
+    if (ecran === "defi") avis = this.preparerDefi().avis ?? avis;
     const page = ecran === "accueil" ? ecranAccueil(this)
       : ecran === "campagne" ? ecranCampagne(this, this.lieu.cran, this.lieu.monde)
-        : ecran === "defi" ? ecranDefi(this)
+        : ecran === "defi" ? ecranDefi(this, 0, avis)
           : ecran === "statistiques" ? ecranStatistiques(this) : ecranReglages(this);
     this.ecran = ecran;
     this.jeu.fermer();
     this.voile.replaceChildren();
     this.menus.replaceChildren(page);
+    this.signaler();
+  }
+
+  signaler(): void {
+    signalerEnJeu(this.ecran === "jeu" && this.jeu.jouable);
   }
 
   allerAuMonde(cran: Cran, monde: Monde): void {
@@ -80,6 +90,7 @@ class AngleVif implements Application {
     this.menus.replaceChildren();
     this.voile.replaceChildren();
     this.jeu.ouvrir(mode, fiches);
+    this.signaler();
   }
 
   jouerTableau(id: IdTableau, depuisZero = false): void {
@@ -114,18 +125,25 @@ class AngleVif implements Application {
     this.montrerJeu("infini");
   }
 
-  private preparerDefi(): void {
+  /** Fige le défi du jour. « change » : ce n'est plus celui d'avant ; « avis » : à dire, car un défi commencé est perdu. */
+  private preparerDefi(): { readonly change: boolean; readonly avis: string | null } {
+    const avant = this.sauvegarde.defi.courant;
+    const commence = etatDefi(this.sauvegarde) === "en-cours";
     try {
       const suite = ouvrirDefi(this.sauvegarde, moteur, contenu, this.aujourdhui());
       if (suite !== this.sauvegarde) this.enregistrer(suite);
     } catch {
       // Aucun défi embarqué ne convient aux pièces connues : l'écran le dira.
     }
+    const change = avant !== null && this.sauvegarde.defi.courant?.date !== avant.date;
+    return { change, avis: change && commence ? `${JOUR_CHANGE} Celui du ${dateEnClair(avant.date)} compte comme raté.` : null };
   }
 
   jouerDefi(): void {
-    this.preparerDefi();
-    this.montrerJeu("defi");
+    const { change, avis } = this.preparerDefi();
+    // Le bouton touché parlait du défi d'un autre jour : on montre le nouveau, sans l'ouvrir d'office.
+    if (change || !this.sauvegarde.parties.defi) this.aller("defi", avis ?? (change ? JOUR_CHANGE : null));
+    else this.montrerJeu("defi");
   }
 
   fiche(piece: Nouveaute, fermer: () => void): void {
@@ -138,7 +156,11 @@ class AngleVif implements Application {
     };
     const fiche = ouvrirFiche(piece, terminer);
     this.ficheOuverte = { fiche, fermer: terminer };
+    // Elle peut surgir au milieu d'un geste : ses boutons restent sourds un instant.
+    fiche.element.classList.add("gardee");
+    setTimeout(() => fiche.element.classList.remove("gardee"), GARDE_FICHE);
     this.voile.replaceChildren(fiche.element);
+    this.signaler();
   }
 
   teinter(accent: string): void {
@@ -160,6 +182,10 @@ class AngleVif implements Application {
     else if (this.ecran === "accueil" || this.ecran === "defi") this.aller(this.ecran); // la date a pu changer
   }
 
+  redimensionner(): void {
+    if (this.ecran === "campagne") this.aller("campagne");
+  }
+
   /** false seulement à l'accueil : l'application passe alors en arrière-plan. */
   retour(): boolean {
     if (this.ficheOuverte) this.ficheOuverte.fermer();
@@ -174,17 +200,18 @@ class AngleVif implements Application {
 }
 
 function lancer(): void {
+  garderLesBoutons(() => {
+    app.sons.reveiller();
+    app.sons.bouton();
+  });
   const app = new AngleVif();
   window.surPause = () => app.suspendre();
   window.surReprise = () => app.reprendre();
   window.surRetour = () => app.retour();
   // Dans un navigateur, ou si Android n'appelle pas surPause.
   document.addEventListener("visibilitychange", () => (document.hidden ? app.suspendre() : app.reprendre()));
-  document.addEventListener("click", (e) => {
-    if (!(e.target instanceof Element) || !e.target.closest("button")) return;
-    app.sons.reveiller();
-    app.sons.bouton();
-  }, true);
+  // La campagne range ses vignettes selon la hauteur de l'écran.
+  window.addEventListener("resize", () => app.redimensionner());
   if (__ESSAI__) window.essai = { moteur, contenu };
   app.demarrer();
 }

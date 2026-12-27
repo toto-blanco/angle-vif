@@ -3,9 +3,9 @@ import { ACCENT_MONDE, COULEUR_PIECE } from "../couleurs.ts";
 import { bouton, h } from "../dom.ts";
 import { ICONES } from "../icones.ts";
 import { chemin, tube } from "../lettrage.ts";
-import { etatDefi } from "../partie/session.ts";
-import { cranOuvert, CRANS, frontiere, idCampagne, mondeDe, MONDES, reperes, tableauConseille } from "../partie/progression.ts";
-import { accorder, NB, nomTableau } from "../textes.ts";
+import { defiARenouveler, etatDefi } from "../partie/session.ts";
+import { frontiere, idCampagne, mondeDe, MONDES, plusieursCrans, reperes, tableauConseille } from "../partie/progression.ts";
+import { accorder, NB, NOM_CRAN, nomComplet } from "../textes.ts";
 
 /** Tableau proposé par « Continuer » : la partie en cours, sinon le prochain à gagner. */
 function reprise(app: Application): { readonly id: ReturnType<typeof tableauConseille>; readonly tirs: number | null } {
@@ -29,19 +29,19 @@ export function ecranAccueil(app: Application): HTMLElement {
     for (let k = 1; k <= 10; k++) if (s.resultats[idCampagne(cran, monde, k)]?.gagne) n++;
     return n;
   }, 0);
-  const crans = CRANS.filter((c) => cranOuvert(s.resultats, c)).length;
+  const plusieurs = plusieursCrans(s.resultats);
 
   const infini = s.parties.infini?.etat;
   const vague = infini && infini.issue.etat === "en-cours" && infini.tirsJoues > 0 ? infini.infini?.vague ?? 0 : null;
-  const defiDuJour = s.defi.courant && s.defi.courant.date >= app.aujourdhui() ? etatDefi(s) : "a-jouer";
+  const defiDuJour = s.defi.courant && !defiARenouveler(s, app.aujourdhui()) ? etatDefi(s) : "a-jouer";
 
   const amorcage = allumee ? "" : " amorcage";
   allumee = true;
   return h("div", { classe: "ecran accueil" },
     h("div", { classe: `enseigne-titre${amorcage}`, svg: enseigne(accent) }),
     h("nav", { classe: "menu" },
-      bouton("Continuer", () => app.continuer(id), "plein", tirs === null ? nomTableau(id) : `${nomTableau(id)}, ${accorder(tirs, "tir")}`),
-      entree("campagne", "Campagne", crans > 1 ? `Cran${NB}${cran}, ${gagnes} sur${NB}60` : `${gagnes} sur${NB}60`, () => app.aller("campagne")),
+      bouton("Continuer", () => app.continuer(id), "plein", tirs === null ? nomComplet(id, plusieurs) : `${nomComplet(id, plusieurs)}, ${accorder(tirs, "tir")}`),
+      entree("campagne", "Campagne", plusieurs ? `${NOM_CRAN[cran]}, ${gagnes} sur${NB}60` : `${gagnes} sur${NB}60`, () => app.aller("campagne")),
       entree("infini", "Infini", vague !== null ? `Vague${NB}${vague} en cours` : s.infini.record > 0 ? `Record${NB}${s.infini.record}` : "", () => app.jouerInfini(false)),
       entree("defi", "Défi du jour", { "a-jouer": "À jouer", "en-cours": "En cours", reussi: "Réussi", rate: "Raté" }[defiDuJour], () => app.aller("defi")),
       h("div", { classe: "menu-bas" },

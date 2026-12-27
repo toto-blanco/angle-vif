@@ -2,6 +2,7 @@
  * Assemble l'application en un seul fichier HTML autonome.
  *   node outils/construire.mjs           → dist/index.html  (livré)
  *   node outils/construire.mjs --essai   → essai/index.html (expose window.essai, jamais livré)
+ *   --vers=DOSSIER                       → écrit ailleurs : chaque fichier de tests a sa propre page
  * Gabarit : src/app/index.html, avec les marques <!-- STYLE --> et <!-- SCRIPT -->.
  */
 import { build } from "esbuild";
@@ -31,7 +32,8 @@ const html = page
   .replace("<!-- SCRIPT -->", () => `<script>${js}</script>`);
 if (/<(script|link|img)[^>]+(src|href)=["'](?!data:)/i.test(html)) throw new Error("Ressource externe dans la page");
 
-const dossier = `${racine}${essai ? "essai" : "dist"}`;
+const vers = process.argv.find((a) => a.startsWith("--vers="))?.slice("--vers=".length);
+const dossier = vers ?? `${racine}${essai ? "essai" : "dist"}`;
 await mkdir(dossier, { recursive: true });
 await writeFile(`${dossier}/index.html`, html);
 console.log(`${dossier}/index.html : ${(Buffer.byteLength(html) / 1024).toFixed(0)} Ko`);

@@ -10,6 +10,7 @@ import { choisir, creerHasard, entier, melanger, type Hasard } from "../src/mote
 import { moteur } from "../src/moteur/index.ts";
 import { chiffrer, composer, distance, motifs, recette, silhouette, type Composition, type Motif, type Silhouette } from "./gabarits.ts";
 import { examiner, utilite } from "./interet.ts";
+import { contourDe, differenceExigee, differenceVisible, type Repere } from "./variete.ts";
 
 export interface Commande {
   readonly id: IdTableau;
@@ -25,8 +26,11 @@ export interface Fabrique { readonly compact: TableauCompact; readonly mesure: M
 export interface Contexte {
   /** Tous les tableaux du monde, crans et défis confondus. */
   readonly monde: readonly Silhouette[];
-  /** Noms des motifs déjà pris dans ce monde, puis dans ce monde et ce cran ; avec répétitions. */
+  /** Tous les autres tableaux, tous mondes confondus. */
+  readonly autres: readonly Repere[];
+  /** Noms des motifs déjà pris, avec répétitions : dans ce monde, dans ce cran (ou parmi les défis), dans les deux à la fois. */
   readonly motifsDuMonde: readonly string[];
+  readonly motifsDuCran: readonly string[];
   readonly motifsDuGroupe: readonly string[];
   /** Écart moyen (visé − mesuré) des tableaux déjà faits dans ce groupe, à compenser. */
   readonly derive: number;
@@ -113,11 +117,13 @@ function tenter(c: Commande, contexte: Contexte, cible: number, hasard: Hasard, 
   // (trois pour les défis, faits par lots de 15 et joués à des semaines d'écart).
   const permis = motifs.filter((m) => !contexte.motifsDuGroupe.includes(m.nom)
     && contexte.motifsDuGroupe.filter((nom) => nom.startsWith(`${m.gabarit} `)).length < (c.cran === null ? 3 : 2));
-  // Ailleurs dans le monde, un dessin déjà vu revient d'autant moins souvent.
-  const usages = new Map(permis.map((m) => [m, contexte.motifsDuMonde.filter((nom) => nom === m.nom).length]));
+  // Ailleurs dans le monde ou dans le cran, un dessin déjà vu revient d'autant moins souvent.
+  const usages = (liste: readonly string[], m: Motif): number => liste.filter((nom) => nom === m.nom).length;
+  const chances = new Map(permis.map((m) => [m, 1 / ((1 + usages(contexte.motifsDuMonde, m)) * (1 + 2 * usages(contexte.motifsDuCran, m)))]));
   const piocher = (): Motif => {
-    for (;;) { const m = choisir(hasard, permis); if (hasard() < 1 / (1 + 2 * usages.get(m)!)) return m; }
+    for (;;) { const m = choisir(hasard, permis); if (hasard() < chances.get(m)!) return m; }
   };
+  const exigences = contexte.autres.map((autre) => ({ contour: autre.contour, seuil: differenceExigee(c.id, autre.id) })).filter((e) => e.seuil > 0);
 
   // Échelle provisoire, pour juger la composition : la densité moyenne des réglages précédents.
   const facteurs = (g: Composition): number => g.reduce((s, x) => s + (x ? x.facteur : 0), 0);
@@ -136,8 +142,9 @@ function tenter(c: Commande, contexte: Contexte, cible: number, hasard: Hasard, 
     const motif = piocher();
     const g = composer(motif, recu, hasard);
     if (!g) { noter(journal, "composition"); continue; }
-    const forme = silhouette(chiffrer(g, 10));
-    if (contexte.monde.some((autre) => distance(autre, forme) < DISTANCE_MIN)) { noter(journal, "trop proche"); continue; }
+    const forme = silhouette(chiffrer(g, 10)), contour = contourDe(chiffrer(g, 10));
+    if (contexte.monde.some((autre) => distance(autre, forme) < DISTANCE_MIN)
+      || exigences.some((e) => differenceVisible(e.contour, contour) < e.seuil)) { noter(journal, "trop proche"); continue; }
     // Un peu de jeu autour de la densité apprise : elle ne doit pas s'enfermer dans une valeur où plus rien ne passe.
     const provisoire = ((billes * tirs * densites[c.monde]!) / facteurs(g)) * (0.75 + 0.6 * hasard());
     const defaut = examiner(chiffrer(g, provisoire), billes, true).defaut;

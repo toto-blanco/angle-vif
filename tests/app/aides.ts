@@ -1,5 +1,7 @@
 /** Outils communs aux tests et aux captures de l'interface : page d'essai, sauvegardes toutes prêtes, gestes du doigt. */
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import type { Cran, IdTableau, IndiceAngle, Mode, Monde, ResultatTableau, Sauvegarde } from "../../src/contrat.d.ts";
 import { contenu, moteur } from "../../src/app/branchement.ts";
@@ -10,7 +12,13 @@ import { enRadians } from "../../src/app/rendu/lanceur.ts";
 
 export { contenu, moteur };
 export const RACINE = fileURLToPath(new URL("../..", import.meta.url));
-export const PAGE = `file://${RACINE}essai/index.html`;
+/** Construite une fois par processus, dans un dossier à part : deux fichiers de tests peuvent tourner ensemble. */
+export const PAGE = construirePage();
+function construirePage(): string {
+  const dossier = mkdtempSync(`${tmpdir()}/angle-vif-`);
+  execFileSync("node", ["outils/construire.mjs", "--essai", `--vers=${dossier}`], { cwd: RACINE });
+  return `file://${dossier}/index.html`;
+}
 export const FAIRPHONE = { width: 411, height: 860 } as const;
 export const PETIT = { width: 360, height: 640 } as const;
 export const GRAND = { width: 430, height: 930 } as const;
@@ -35,19 +43,22 @@ export interface Page {
   on(e: "pageerror", f: (e: Error) => void): void;
   on(e: "console", f: (m: { type(): string; text(): string }) => void): void;
   on(e: "request", f: (r: { url(): string }) => void): void;
+  setViewportSize(t: { width: number; height: number }): Promise<void>;
+  context(): Contexte;
   readonly mouse: Souris;
 }
+interface Cdp { send(commande: string, parametres: object): Promise<unknown> }
 export interface Contexte {
   newPage(): Promise<Page>;
   close(): Promise<void>;
   addInitScript<A>(f: (a: A) => void, a: A): Promise<void>;
   setOffline(o: boolean): Promise<void>;
+  newCDPSession(page: Page): Promise<Cdp>;
 }
 export interface Navigateur { newContext(o: object): Promise<Contexte>; close(): Promise<void>; version(): string }
 
 export async function ouvrirNavigateur(): Promise<Navigateur> {
   const chemin = "/opt/npm-tools/node_modules/playwright/index.mjs";
-  if (!existsSync(`${RACINE}essai/index.html`)) throw new Error("Lancer d'abord : npm run construire:essai");
   const { chromium } = (await import(chemin)) as { chromium: { launch(): Promise<Navigateur> } };
   return chromium.launch();
 }
@@ -178,6 +189,29 @@ export async function tirer(page: Page, taille: { width: number; height: number 
   const avant = await lireSauvegardeDe(page);
   await viser(page, taille, mode, avant.parties[mode]!.etat.tirX, angle);
   await page.mouse.up();
+}
+
+/** Un vrai doigt : contrairement à la souris, le lever peut « cliquer » un élément apparu entre-temps sous lui. */
+export class Doigt {
+  private readonly cdp: Cdp;
+  private constructor(cdp: Cdp) { this.cdp = cdp; }
+  static async sur(page: Page): Promise<Doigt> {
+    return new Doigt(await page.context().newCDPSession(page));
+  }
+  private envoyer(type: string, points: readonly { x: number; y: number }[]): Promise<unknown> {
+    return this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p) => ({ ...p, id: 7 })) });
+  }
+  async poser(x: number, y: number): Promise<void> { await this.envoyer("touchStart", [{ x, y }]); }
+  async glisser(x: number, y: number): Promise<void> { await this.envoyer("touchMove", [{ x, y }]); }
+  async lever(): Promise<void> { await this.envoyer("touchEnd", []); }
+  async toucher(x: number, y: number): Promise<void> { await this.poser(x, y); await this.lever(); }
+}
+
+export async function centre(page: Page, selecteur: string): Promise<{ x: number; y: number }> {
+  return page.evaluate((s) => {
+    const r = document.querySelector(s)!.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, selecteur);
 }
 
 /** Doigt posé jusqu'à la fin du tour. */

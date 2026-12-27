@@ -109,12 +109,33 @@ export function etatDefi(s: Sauvegarde): EtatDefi {
   return s.defi.historique[date] ?? ((s.parties.defi?.etat.tirsJoues ?? 0) > 0 ? "en-cours" : "a-jouer");
 }
 
-/** Fige le défi de la date au premier appel du jour. Une date qui recule garde le dernier défi. */
+/** Au-delà de cet écart, un défi daté du futur vient d'une horloge mal réglée, pas d'un voyage. */
+const RECUL_MAX = 2;
+const enJours = (date: string): number => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+export const jourSuivant = (date: string, n: number): string => new Date((enJours(date) + n) * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Faut-il un autre défi à cette date ? Une date qui recule un peu garde le dernier ; un grand écart rend la main à la date réelle.
+ * Jamais deux essais pour un même jour : une date déjà jouée n'ouvre rien.
+ */
+export function defiARenouveler(s: Sauvegarde, date: string): boolean {
+  const courant = s.defi.courant;
+  if (s.defi.historique[date]) return false;
+  return !courant || date > courant.date || enJours(courant.date) - enJours(date) > RECUL_MAX;
+}
+/** Premier jour, après celui-ci, où un nouveau défi s'ouvrira. */
+export function prochainDefi(s: Sauvegarde, date: string): string {
+  let n = 1;
+  while (n < 400 && !defiARenouveler(s, jourSuivant(date, n))) n++;
+  return jourSuivant(date, n);
+}
+
+/** Fige le défi de la date au premier appel du jour. */
 export function ouvrirDefi(s: Sauvegarde, moteur: ApiMoteur, contenu: ApiContenu, date: string): Sauvegarde {
   const courant = s.defi.courant;
-  if (courant && date <= courant.date) {
+  if (!defiARenouveler(s, date)) {
     // La partie manque ou est abîmée alors que rien n'est joué : la recréer, jamais en offrir une seconde.
-    if (s.parties.defi || s.defi.historique[courant.date]) return s;
+    if (!courant || s.parties.defi || s.defi.historique[courant.date]) return s;
     return avecPartie(s, "defi", { etat: moteur.creerPartie(contenu.tableau(courant.tableau), "defi"), angles: [] });
   }
   const historique = courant && etatDefi(s) === "en-cours"

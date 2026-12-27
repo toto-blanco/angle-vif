@@ -1,5 +1,5 @@
 /**
- * Rapport de calibrage (npm run mesures) : CA-08, CA-09, CA-10 et CA-15, avec des graines jamais vues par le générateur.
+ * Rapport de calibrage (npm run mesures) : CA-08, CA-09, CA-10, variété des silhouettes et CA-15, avec des graines jamais vues par le générateur.
  * Sort en erreur si un critère est hors tolérance. « --rapide » : 50 parties par tableau, pour un coup d'œil.
  */
 import { readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import { REFERENCE } from "../src/joueurs/reference.ts";
 import { hacherTexte, melanger } from "../src/moteur/hasard.ts";
 import { moteur } from "../src/moteur/index.ts";
 import { distance, silhouette } from "./gabarits.ts";
+import { contourDe, differenceExigee, differenceVisible } from "./variete.ts";
 
 const rapide = process.argv.includes("--rapide");
 const PARTIES = rapide ? 50 : 200, PARTIES_INFINI = rapide ? 100 : 500;
@@ -76,6 +77,23 @@ for (const monde of [1, 2, 3, 4, 5, 6]) {
   const epreuves = du.filter(({ t }) => /^c\d\.\d\.10$/.test(t.id) && t.nouveautes.length !== monde);
   const etat = exiger(min >= 0.4 && fautes.length + premiers.length + epreuves.length === 0, `CA-10 : monde ${monde}`);
   console.log(`  monde ${monde}  ${vedette.padEnd(9)} minimum ${(100 * min).toFixed(0)} % (${paire})  ${etat}`);
+}
+
+// ── Variété des silhouettes, tous mondes confondus ──
+console.log("\nVariété  Différence de silhouette, miroir compris (40 % dans un cran, 30 % entre crans ; défis : 30 % entre eux et avec c0)");
+const reperes = tableaux.map((t) => ({ id: t.id as string, contour: contourDe(t.pieces) }));
+for (const [ga, gb] of [["c0", "c0"], ["c1", "c1"], ["c2", "c2"], ["c0", "c1"], ["c0", "c2"], ["c1", "c2"], ["d", "d"], ["c0", "d"]] as const) {
+  let min = 1, paire = "";
+  for (const a of reperes) {
+    if (!a.id.startsWith(`${ga}.`)) continue;
+    for (const b of reperes) {
+      if (!b.id.startsWith(`${gb}.`) || a === b) continue;
+      const d = differenceVisible(a.contour, b.contour);
+      if (d < min) { min = d; paire = `${a.id} et ${b.id}`; }
+    }
+  }
+  const exigee = differenceExigee(`${ga}.`, `${gb}.`);
+  console.log(`  ${ga}-${gb}`.padEnd(8), `minimum ${(100 * min).toFixed(0)} % pour ${100 * exigee} % (${paire})  ${exiger(min >= exigee, `Variété ${ga}-${gb} : ${paire}, ${(100 * min).toFixed(0)} %`)}`);
 }
 
 // ── CA-15 ──

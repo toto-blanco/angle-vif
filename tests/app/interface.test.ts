@@ -1,18 +1,16 @@
-/** L'application construite, dans Chromium, pilotée au doigt. Un seul fichier : il construit la page d'essai une fois. */
+/** L'application construite, dans Chromium, pilotée comme par un joueur : critères d'acceptation des specs. */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import type { EtatPartie, IdTableau, Mode, Sauvegarde } from "../../src/contrat.d.ts";
 import { lacher } from "../../src/app/partie/session.ts";
 import { texteCause, texteCompteurs } from "../../src/app/textes.ts";
 import {
-  avancee, avecInfini, avecTableau, cible, contenu, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PETIT, RACINE, Telephone, tirer, viser,
+  avancee, avecInfini, avecTableau, cible, contenu, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PAGE, PETIT, Telephone, tirer, viser,
 } from "./aides.ts";
 import type { Navigateur, Page } from "./aides.ts";
 
 let navigateur: Navigateur;
 before(async () => {
-  execFileSync("node", ["outils/construire.mjs", "--essai"], { cwd: RACINE });
   navigateur = await ouvrirNavigateur();
 });
 after(async () => { await navigateur?.close(); });
@@ -280,7 +278,7 @@ test("CA-01 : aucune requête hors de la page, et tout marche hors ligne", async
     const page = await c.newPage();
     const requetes: string[] = [];
     page.on("request", (r) => { if (!/^(file|data|blob):/.test(r.url())) requetes.push(r.url()); });
-    await page.goto(`file://${RACINE}essai/index.html`);
+    await page.goto(PAGE);
     await page.click(bouton("Continuer"));
     await page.waitForFunction(PRET);
     await tirer(page, FAIRPHONE, "campagne", 100);

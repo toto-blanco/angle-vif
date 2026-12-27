@@ -64,6 +64,11 @@
 .fin .actions { display: flex; gap: 10px; }
 .fin .actions .bouton.contour { flex: 0 0 34%; justify-content: center; padding: 8px 10px; }
 .fin .actions .bouton.plein { flex: 1; }
+@media (max-width: 380px) {
+  .fin .actions .bouton.contour { flex-basis: 31%; padding: 8px 6px; }
+  .fin .actions .bouton.plein { min-width: 0; padding: 8px 14px; gap: 8px; }
+  .fin .actions .precision { font-size: 14px; }
+}
 .fin.gardee { pointer-events: none; }
 .fin .paire { display: flex; gap: 10px; }
 .fin .paire .bouton { justify-content: center; }
