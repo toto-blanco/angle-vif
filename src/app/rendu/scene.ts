@@ -19,14 +19,15 @@ import type { Etape } from "./phase.ts";
 import { dessinerPiece, vueDe } from "./pieces.ts";
 import type { PieceVue } from "./pieces.ts";
 import { Sprites } from "./sprites.ts";
-import { dessinerApercu, dessinerLoupe } from "./visee.ts";
+import { dessinerApercu, dessinerDirection, dessinerLoupe } from "./visee.ts";
 
 export interface EcouteurScene {
   evenement?(e: Evenement, t: number): void;
   etape?(e: Etape["type"]): void;
 }
 
-interface Visee { readonly angle: IndiceAngle; readonly apercu: Apercu; readonly doigt: Point }
+/** apercu null : aide au lancer désactivée, on ne montre que la direction. */
+interface Visee { readonly angle: IndiceAngle; readonly apercu: Apercu | null; readonly doigt: Point }
 
 const DUREE_ALLUMAGE = 0.42;
 const DUREE_EXTINCTION = 0.6;
@@ -480,9 +481,10 @@ export class Scene {
     ctx.clearRect(0, 0, g.largeur, g.hauteur);
     const visee = this.visee;
     if (visee && this.etat) {
-      dessinerApercu(ctx, g, this.sprites, visee.apercu, accent, this.parId);
+      if (visee.apercu) dessinerApercu(ctx, g, this.sprites, visee.apercu, accent, this.parId);
+      else dessinerDirection(ctx, g, this.etat.tirX, visee.angle);
       if (this.avecInstrument) dessinerAiguille(ctx, g, this.etat.tirX, accent, visee.angle);
-      dessinerLoupe(ctx, g, visee.apercu, visee.doigt, accent, this.parId, [this.calques.fond, this.calques.pieces, this.calques.dessus]);
+      if (visee.apercu) dessinerLoupe(ctx, g, visee.apercu, visee.doigt, accent, this.parId, [this.calques.fond, this.calques.pieces, this.calques.dessus]);
     }
     if (this.mode === "volee") {
       dessinerBilles(ctx, g, this.lecteur, this.sprites, accent, this.effetsActifs ? facteur(this.lecteur.t, this.rapide) : 0);

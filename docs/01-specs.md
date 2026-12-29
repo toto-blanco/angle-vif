@@ -125,18 +125,20 @@ Cible par monde : celle du premier tableau, + 5 points au cran 1, + 10 au cran 2
   - Compteurs non nuls : PV soignés, coups sur blindage.
   - Réessayer le même tableau (absent du défi).
 - **Statistiques :** « Ratés au premier essai » sur les 20 derniers tableaux distincts, puis par monde et cran, cible en regard. Défi, infini et avalanche exclus ; records des deux derniers en bas.
+- **Réglages :** sons, vibrations, effets, aide au lancer ; en bas, logo et mentions. Rien d'autre (demande du joueur, 29/12/2026 : section « Contenu » et bouton « Vérifier les tableaux » retirés).
 
 Un essai commence au premier lâcher. Recommencer ou abandonner ensuite compte comme raté. Fermer l'app met en pause ; un tir lâché ne s'annule jamais.
 
 ## 7. Sensations
 
 - **Aperçu :** trajet exact de la première bille jusqu'au deuxième rebond, portails compris.
+- **Aide au lancer** (demande du joueur, 29/12/2026) : cet aperçu se désactive dans les Réglages, pour tous les modes et tous les crans ; choix conservé, activée par défaut. Désactivée, il ne reste sur le plateau qu'un petit trait devant la bille : il indique la direction, sa longueur est fixe (moins d'une case) et il ne dépasse jamais la rangée 10, donc ne dit rien de ce que la bille va toucher. Ni pointillé, ni points d'impact, ni brique éclairée, ni loupe. Le rapporteur, son aiguille et l'angle en degrés restent : collée à une paroi, la bille peut avoir son trait hors de l'écran. Aucun effet sur le tir, les règles ni la difficulté calibrée.
 - **Vitesse :** 14 cases/s ⚙, ×2 après 3 s simulées, ×3 après 6 s ; doigt posé, ×4. Cela ne change jamais le résultat.
 - **Identité :** chaque brique est un tube néon dont le contour s'éteint à mesure qu'elle perd ses PV ; PV au centre.
 - **Danger :** rangée 10 rouge pulsée si une brique doit l'atteindre à la prochaine phase. Ligne absente des mondes 1 à 5.
 - **Vibrations :** légère au lâcher et à la casse, double au danger, longue à la défaite.
 - **Sons :** note montante au fil des contacts, timbre par pièce. Bouton haut-parleur visible sur l'accueil et pendant la partie : un toucher coupe ou remet le son, choix conservé (demande du joueur, 27/12/2026).
-- **Confort :** sons, vibrations, effets désactivables ; 3 éclairs par seconde au plus ; boutons principaux dans le tiers bas.
+- **Confort :** sons, vibrations, effets, aide au lancer désactivables ; 3 éclairs par seconde au plus ; boutons principaux dans le tiers bas.
 
 ## 8. Critères d'acceptation
 
@@ -164,6 +166,7 @@ Un essai commence au premier lâcher. Recommencer ou abandonner ensuite compte c
 | CA-18 | Viser depuis le bord de l'écran ne déclenche pas le retour système. |
 | CA-19 | L'interface dit « briques », « murs », « portails », sans vocabulaire de combat. |
 | CA-21 | Avalanche : médiane de la Référence entre 40 et 55 vagues ; un bonus est ramassé si et seulement si une bille passe dessus, et ne dévie aucune bille ; sauvegarde d'avant la 1.2 relue sans perte. |
+| CA-22 | Aide au lancer désactivée : dans les quatre modes, rien n'est dessiné sur les rangées 1 à 9 pendant la visée, seul le trait de direction paraît, et le tir suit l'angle visé. Le choix survit à un arrêt brutal ; une sauvegarde d'avant la 1.4 est relue sans perte, aide activée. |
 | CA-20 | **Réel :** après 20 tableaux distincts, ratés au premier essai et cible des mondes joués diffèrent de 4 tableaux au plus. Sinon, recalibrer. |
 
 ## 9. Hors périmètre V1

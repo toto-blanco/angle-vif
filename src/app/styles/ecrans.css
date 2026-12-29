@@ -111,10 +111,6 @@
 .autres b { font-weight: 500; color: var(--texte-doux); }
 
 /* ───── Réglages ───── */
-.verification { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
-.verification h2 { margin: 0; }
-.verification .bouton { justify-content: center; }
-.bilan-verification { min-height: 24px; font-size: 16px; }
 .mentions { margin-top: auto; font-size: 13px; line-height: 1.5; color: var(--texte-doux); padding-top: 16px; }
 
 /* Écran court : l'enseigne laisse la place au haut-parleur. */

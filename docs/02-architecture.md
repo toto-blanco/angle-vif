@@ -154,6 +154,7 @@ Cible d'un tableau = cible du monde + (−8, −6, −4, −2, 0, 0, 2, 4, 6, 8)
 - **Rendu** : un canvas pour les pièces, redessiné au changement, un autre pour billes et effets. Halos pré-dessinés, jamais de `shadowBlur` par image.
 - **Chrome 90** interdit `roundRect`, `Array.at`, `structuredClone`, `createConicGradient`, `dvh`.
 - **Infini** : la rangée suivante occupe y = −1 à 0, place à réserver.
+- **Aide au lancer** : `reglages.aide` à `false`, `Jeu` ne demande plus d'aperçu au moteur et la scène trace la direction (`dessinerDirection`). Le moteur ne connaît pas ce réglage.
 - **`surRetour`** rend `false` seulement à l'accueil.
 
 **Sauvegarde.** Une clé `sauvegarde`, type `Sauvegarde`, `version: 1`. `parties[mode].etat`, état d'*après* le dernier tir, suffit à reprendre : l'application tuée en pleine volée rouvre sur le tour suivant ou l'écran de fin. JSON illisible ou version inconnue : copier sous `sauvegarde.secours`, repartir de zéro. `contenu.signature` changée : garder `gagne`, remettre `premierEssai` à « aucun », vider `premiersEssais`.
@@ -165,7 +166,7 @@ Le premier lâcher crée un résultat « en-cours » ; recommencer ou ouvrir un 
 | CA | Vérification | Qui |
 |---|---|---|
 | 01 | Aucune ressource externe (`construire.mjs`) ; permissions listées par `fabriquer.sh` | B |
-| 03, 08 | `contenu.verifier()` sous Node, dans Chromium, et par un bouton des Réglages sur le téléphone | A, B |
+| 03, 08 | `contenu.verifier()` sous Node et dans Chromium (le bouton des Réglages a été retiré en 1.4) | A, B |
 | 04, 05 | 1 000 états au hasard : prévision = phase d'un `jouerTour` à 0 dégât | A |
 | 06 | Un test par ligne « Cas limites » | A |
 | Géométrie | Témoins ; comparaison à une version en force brute sans partage, 3 000 volées | A |
@@ -173,6 +174,7 @@ Le premier lâcher crée un résultat « en-cours » ; recommencer ou ouvrir un 
 | 07 | Durée calculée depuis `duree` et les accélérations : au pire 7,7 s, et 3,9 s doigt posé | B |
 | 09, 10, 15 | Rapport de `npm run mesures`, en échec hors tolérance | A |
 | 11 à 14 | Playwright : défaite, Épreuve, page fermée en pleine volée, défi rejoué | B |
+| 22 | Playwright : pixels du calque de visée, aide activée puis désactivée, dans les quatre modes | B |
 | 16 à 18, 20 | Sur le téléphone, avec le joueur | Chef de projet |
 | 02, 19 | Relecture des écrans ; recherche des mots bannis | B |
 

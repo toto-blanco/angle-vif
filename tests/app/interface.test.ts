@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { EtatPartie, IdTableau, Mode, Sauvegarde } from "../../src/contrat.d.ts";
-import { lacher } from "../../src/app/partie/session.ts";
+import { estSansFin, lacher } from "../../src/app/partie/session.ts";
+import { calculerGeometrie, versX, versY } from "../../src/app/rendu/geometrie.ts";
+import { enRadians } from "../../src/app/rendu/lanceur.ts";
 import { texteCause, texteCompteurs } from "../../src/app/textes.ts";
 import {
   avancee, avecInfini, avecTableau, cible, contenu, Doigt, FAIRPHONE, finirTour, GRAND, lireSauvegardeDe, moteur, ouvrirContexte, ouvrirNavigateur, ouvrirPage, PAGE, PETIT, Telephone, tirer, viser,
@@ -339,11 +341,108 @@ test("au repos, aucune image n'est calculée", () => avec({ sauvegarde: avecTabl
   assert.equal(images, 0);
 }));
 
-test("Réglages : la vérification du contenu rend son verdict", () => avec({ sauvegarde: avancee(2) }, async (page) => {
-  await page.click(bouton("Réglages"));
-  await page.click(bouton("Vérifier les tableaux"));
-  await page.waitForFunction("/aucun écart/.test(document.querySelector('.bilan-verification').textContent)", undefined, { timeout: 60_000 });
+test("CA-03, CA-08 : dans Chromium aussi, chaque solution gagne et rend la même empreinte", () => avec({ sauvegarde: avancee(2) }, async (page) => {
+  assert.deepEqual(await page.evaluate(() => window.essai!.contenu.verifier()), { total: 360, echecs: [] });
 }));
+
+test("Réglages : quatre interrupteurs, puis le logo et les mentions, sans rien d'autre", () => avec({ sauvegarde: avancee(2) }, async (page) => {
+  await page.click(bouton("Réglages"));
+  const interrupteurs = await page.$$eval(".reglages .interrupteur", (e) => e.map((i) => [i.querySelector("span")!.firstChild!.textContent, i.getAttribute("aria-checked")]));
+  assert.deepEqual(interrupteurs, [["Sons", "true"], ["Vibrations", "true"], ["Effets", "true"], ["Aide au lancer", "true"]]);
+  assert.equal(await page.$$eval(".reglages button", (e) => e.length), 5, "Retour et les quatre interrupteurs");
+  assert.deepEqual(await page.$$eval(".reglages > *", (e) => e.slice(-2).map((x) => x.className)), ["production", "mentions"]);
+  assert.equal(await page.isVisible(".production .logo"), true);
+  assert.match((await page.textContent(".mentions"))!, /^Angle vif.*moteur.*tableaux.*Hors ligne.*Saira/);
+  assert.doesNotMatch((await page.textContent(".reglages"))!, /Contenu|Vérifi|Rejoue/);
+}));
+
+/** Ce que la visée dessine au-dessus du sol : pixels dans les rangées 1 à 9, puis direction et longueur (en cases) du dessin en rangée 10. */
+async function dessinDeVisee(page: Page, mode: Mode, tirX: number): Promise<{ plateau: number; angle: number; longueur: number }> {
+  const g = calculerGeometrie(FAIRPHONE.width, FAIRPHONE.height, estSansFin(mode));
+  return page.evaluate(async ({ x, y, ligne, sol, cellule }) => {
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+    const toile = [...document.querySelectorAll<HTMLCanvasElement>("#jeu .calques canvas")].pop()!;
+    const { data, width } = toile.getContext("2d")!.getImageData(0, 0, toile.width, Math.floor(sol));
+    let [plateau, n, sx, sy, longueur] = [0, 0, 0, 0, 0];
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i]! < 128) continue;
+      const [px, py] = [((i - 3) / 4) % width + 0.5, Math.floor((i - 3) / 4 / width) + 0.5];
+      if (py < ligne) { plateau++; continue; }
+      [n, sx, sy] = [n + 1, sx + px - x, sy + y - py];
+      longueur = Math.max(longueur, Math.hypot(px - x, py - y) / cellule);
+    }
+    return { plateau, angle: n ? (Math.atan2(sy, sx) * 180) / Math.PI : NaN, longueur };
+  }, { x: versX(g, tirX), y: versY(g, 10), ligne: versY(g, 9), sol: g.sol, cellule: g.cellule });
+}
+
+test("CA-22 : aide au lancer désactivée, seul un petit trait montre la direction, dans tous les modes ; le choix est conservé", async () => {
+  const telephone = new Telephone(navigateur, avecInfini(avecTableau(avancee(5), "c0.5.6")));
+  const accueil = async (page: Page): Promise<void> => {
+    await page.click('.entete [aria-label="Pause"]');
+    await page.click(bouton("Quitter"));
+    if (!(await page.isVisible(".accueil"))) await page.evaluate(() => window.surRetour!());
+  };
+  const reglerAide = async (page: Page, avant: string): Promise<void> => {
+    await page.click(bouton("Réglages"));
+    const aide = '.interrupteur:has-text("Aide au lancer")';
+    assert.equal(await page.$$eval(".interrupteur", (e) => e[3]!.getAttribute("aria-checked")), avant);
+    await page.click(aide);
+    await page.evaluate(() => window.surRetour!());
+  };
+  const viseeEnCampagne = async (page: Page): Promise<number> => {
+    await page.click(bouton("Continuer"));
+    await page.waitForFunction(PRET);
+    await viser(page, FAIRPHONE, "campagne", 3.5, 200);
+    const { plateau } = await dessinDeVisee(page, "campagne", 3.5);
+    await page.mouse.move(200, 820, { steps: 4 });
+    await page.mouse.up();
+    await accueil(page);
+    return plateau;
+  };
+  try {
+    let page = await telephone.allumer();
+    assert.ok((await viseeEnCampagne(page)) > 100, "au départ, la trajectoire est affichée");
+    await reglerAide(page, "true");
+    await page.waitForTimeout(100);
+    await telephone.tuer();
+
+    page = await telephone.allumer();
+    for (const [mode, entree] of [["campagne", "Continuer"], ["infini", "Infini"], ["avalanche", "Avalanche"], ["defi", "Défi du jour"]] as const) {
+      await page.click(bouton(entree));
+      if (mode === "defi") await page.click(bouton("Jouer le défi"));
+      await page.waitForFunction(PRET);
+      const e = (await lireSauvegardeDe(page)).parties[mode]!.etat;
+      const g = calculerGeometrie(FAIRPHONE.width, FAIRPHONE.height, estSansFin(mode));
+      const controler = async (angle: number, cas: string): Promise<void> => {
+        const d = await dessinDeVisee(page, mode, e.tirX);
+        assert.equal(d.plateau, 0, `${mode}, ${cas} : rien parmi les briques`);
+        assert.ok(Math.abs(d.angle - (enRadians(angle) * 180) / Math.PI) < 2, `${mode}, ${cas} : trait à ${d.angle}°`);
+        assert.ok(d.longueur > 0.8 && d.longueur <= 1.05, `${mode}, ${cas} : trait de ${d.longueur} case`);
+      };
+      for (const angle of [20, 160, 290]) {
+        await viser(page, FAIRPHONE, mode, e.tirX, angle);
+        await controler(angle, `angle ${angle}`);
+        await page.mouse.move(200, 820, { steps: 4 });
+        await page.mouse.up();
+      }
+      // Doigt posé sur le premier impact : c'est là que la loupe s'ouvrirait.
+      const angle = [...Array(321).keys()].find((a) => a >= 60 && moteur.apercu(e, a, 1).contacts[0]?.cible === "brique")!;
+      const impact = moteur.apercu(e, angle, 1).contacts[0]!;
+      await viser(page, FAIRPHONE, mode, e.tirX, angle);
+      await page.mouse.move(versX(g, impact.x), versY(g, impact.y), { steps: 3 });
+      await controler(angle, "doigt sur l'impact");
+      await page.mouse.up();
+      const s = await lireSauvegardeDe(page);
+      assert.equal(moteur.empreinte(s.parties[mode]!.etat), moteur.empreinte(moteur.jouerTour(e, angle).apres), `${mode} : le tir suit l'angle visé`);
+      await finirTour(page);
+      await accueil(page);
+    }
+    await reglerAide(page, "false");
+    assert.ok((await viseeEnCampagne(page)) > 100, "réactivée, la trajectoire revient");
+  } finally {
+    await telephone.tuer();
+  }
+});
 
 test("le téléphone : la sauvegarde passe par le pont, et une fiche s'ouvre à la première rencontre", async () => {
   const c = await ouvrirContexte(navigateur);

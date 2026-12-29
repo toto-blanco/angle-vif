@@ -280,7 +280,8 @@ export class Jeu {
     }
     this.aAtteintPlateau = true;
     const ici = etat.tableau ? reperes(etat.tableau) : null;
-    this.scene.viser({ angle, doigt, apercu: moteur.apercu(etat, angle, ici ? CONTACTS_APERCU[ici.cran] : 2) });
+    const { aide } = this.app.sauvegarde.reglages;
+    this.scene.viser({ angle, doigt, apercu: aide ? moteur.apercu(etat, angle, ici ? CONTACTS_APERCU[ici.cran] : 2) : null });
     this.dire("Reviens sous la ligne pour annuler");
     return angle;
   }

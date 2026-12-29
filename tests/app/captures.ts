@@ -13,6 +13,7 @@ interface Prise { readonly nom: string; readonly sauvegarde: Sauvegarde | null; 
 
 const bouton = (texte: string): string => `button:has-text("${texte}")`;
 const continuer: Etape = async (page) => { await page.click(bouton("Continuer")); await page.waitForTimeout(650); };
+const sansAide = (s: Sauvegarde): Sauvegarde => ({ ...s, reglages: { ...s.reglages, aide: false } });
 const tableauDuMonde = (m: Monde): IdTableau => `c0.${m}.6`;
 const auMonde = (m: Monde): Sauvegarde => avecTableau(avancee(m), tableauDuMonde(m));
 
@@ -101,6 +102,8 @@ const prises: Prise[] = [
   { nom: "21-visee-portail", sauvegarde: auMonde(3), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, angleParPortail()); await p.waitForTimeout(120); } },
   { nom: "22-visee-loupe", sauvegarde: auMonde(4), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 140); await p.mouse.move(t.width * 0.62, t.height * 0.5, { steps: 4 }); await p.waitForTimeout(120); } },
   { nom: "23-annulation", sauvegarde: auMonde(2), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 140); await p.mouse.move(250, t.height - 40, { steps: 4 }); await p.waitForTimeout(120); } },
+  { nom: "28-visee-sans-aide", sauvegarde: sansAide(auMonde(1)), mener: async (p, t) => { await continuer(p, t); await viser(p, t, "campagne", 3.5, 232); await p.waitForTimeout(120); } },
+  { nom: "29-visee-sans-aide-avalanche", sauvegarde: sansAide(avancee(6)), mener: async (p, t) => { await p.click(bouton("Avalanche")); await p.waitForTimeout(700); await viser(p, t, "avalanche", 3.5, 60); await p.waitForTimeout(120); } },
   { nom: "24-volee", sauvegarde: auMonde(1), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 238); await p.waitForTimeout(1250); } },
   { nom: "25-volee-monde-5", sauvegarde: auMonde(5), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 296); await p.waitForTimeout(1900); } },
   { nom: "26-deuxieme-tour", sauvegarde: auMonde(5), mener: async (p, t) => { await continuer(p, t); await tirer(p, t, "campagne", 296); await finirTour(p); await p.waitForTimeout(500); } },
@@ -119,6 +122,7 @@ const prises: Prise[] = [
   { nom: "60-statistiques", sauvegarde: avecHistorique(avancee(5)), mener: async (p) => { await p.click(bouton("Statistiques")); await p.waitForTimeout(150); } },
   { nom: "61-statistiques-vides", sauvegarde: { ...avancee(1), premiersEssais: [], infini: { record: 0, parties: 0 } }, mener: async (p) => { await p.click(bouton("Statistiques")); await p.waitForTimeout(150); } },
   { nom: "62-reglages", sauvegarde: avancee(2), mener: async (p) => { await p.click(bouton("Réglages")); await p.waitForTimeout(150); } },
+  { nom: "63-reglages-sans-aide", sauvegarde: sansAide(avancee(2)), mener: async (p) => { await p.click(bouton("Réglages")); await p.waitForTimeout(150); } },
   { nom: "70-pause", sauvegarde: auMonde(6), mener: async (p, t) => { await continuer(p, t); await p.click('.entete [aria-label="Pause"]'); await p.waitForTimeout(250); } },
   ...(["triangle", "mur", "portail", "blindee", "soigneuse", "marcheuse"] as const).map((n, i): Prise => ({
     nom: `8${i + 1}-fiche-${n}`, sauvegarde: auMonde(6),

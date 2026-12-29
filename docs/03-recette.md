@@ -22,7 +22,7 @@
 |---|---|---|
 | 01 | Conforme | Aucune adresse web dans la page de l'APK ; seule permission, `VIBRATE`. |
 | 02 | Conforme | Seul le lâcher modifie la partie ; plus de tir sans glissement. |
-| 03 | Conforme (Chromium) | 300 parties au hasard comparées entre Node et Chromium après chaque tir : 0 écart. À confirmer par Réglages > Vérifier les tableaux. |
+| 03 | Conforme (Chromium) | 300 parties au hasard comparées entre Node et Chromium après chaque tir : 0 écart. À confirmer par Réglages > Vérifier les tableaux (bouton retiré en 1.4.0). |
 | 04 | Conforme | 1 063 états des mondes 1 à 3 : aucun changement entre deux tirs. |
 | 05 | Conforme | 10 527 états : prévision, phase réelle et oracle identiques. |
 | 06 | Conforme | Les 8 lignes du tableau ont chacune un test ; tous les tests du moteur passent. |

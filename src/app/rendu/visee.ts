@@ -1,9 +1,10 @@
 /** Aperçu du tir : le trajet exact rendu par le moteur, en points, avec ses points d'impact. */
-import { RAYON } from "../../constantes.ts";
-import type { Apercu, Point } from "../../contrat.d.ts";
+import { RAYON, SOL } from "../../constantes.ts";
+import type { Apercu, IndiceAngle, Point } from "../../contrat.d.ts";
 import { PANNEAU, transparent } from "../couleurs.ts";
 import { versX, versY } from "./geometrie.ts";
 import type { Geometrie } from "./geometrie.ts";
+import { enRadians } from "./lanceur.ts";
 import { contexte } from "./neon.ts";
 import type { Pinceau } from "./neon.ts";
 import type { PieceVue } from "./pieces.ts";
@@ -54,6 +55,27 @@ export function dessinerApercu(
     }
   }
   a.contacts.forEach((contact, i) => fantome(ctx, g, contact, accent, i === 0));
+}
+
+/**
+ * Début et fin du trait de direction, en cases depuis le centre de la bille. Moins d'une case : il reste dans la rangée 10,
+ * où aucune pièce ne se trouve pendant la visée. Il ne dit donc rien de ce que la bille va toucher.
+ */
+const TRAIT = [0.32, 0.95] as const;
+
+/** Sans l'aide au lancer : un petit trait devant la bille, toujours de la même longueur. */
+export function dessinerDirection(ctx: Pinceau, g: Geometrie, tirX: number, angle: IndiceAngle): void {
+  const a = enRadians(angle);
+  const [de, vers] = TRAIT;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(versX(g, tirX + Math.cos(a) * de), versY(g, SOL - Math.sin(a) * de));
+  ctx.lineTo(versX(g, tirX + Math.cos(a) * vers), versY(g, SOL - Math.sin(a) * vers));
+  ctx.lineWidth = g.cellule * 0.075;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Silhouette de la bille à l'instant du contact. */

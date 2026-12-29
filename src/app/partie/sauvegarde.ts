@@ -12,7 +12,7 @@ export interface Magasin {
 
 export function sauvegardeNeuve(signature: string, effets = true): Sauvegarde {
   return {
-    version: 1, contenu: signature, reglages: { sons: true, vibrations: true, effets },
+    version: 1, contenu: signature, reglages: { sons: true, vibrations: true, effets, aide: true },
     resultats: {}, premiersEssais: [], nouveautesVues: [],
     defi: { courant: null, utilises: [], historique: {} },
     infini: { record: 0, parties: 0 },
@@ -84,7 +84,7 @@ function completer(b: Objet, signature: string, connu: (id: string) => boolean):
     contenu: typeof b["contenu"] === "string" ? b["contenu"] : signature,
     reglages: {
       sons: booleen(reglages["sons"], neuve.reglages.sons), vibrations: booleen(reglages["vibrations"], neuve.reglages.vibrations),
-      effets: booleen(reglages["effets"], neuve.reglages.effets),
+      effets: booleen(reglages["effets"], neuve.reglages.effets), aide: booleen(reglages["aide"], neuve.reglages.aide),
     },
     resultats, premiersEssais: textes(b["premiersEssais"], estCampagne),
     nouveautesVues: textes(b["nouveautesVues"], (n) => NOUVEAUTES.some((connue) => connue === n)),

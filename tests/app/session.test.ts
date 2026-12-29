@@ -153,6 +153,17 @@ test("mise à jour depuis la 1.1, qui n'avait pas d'avalanche : rien n'est perdu
   assert.equal(donnees.has(CLE_SECOURS), false);
 });
 
+test("mise à jour depuis la 1.3, qui ne réglait pas l'aide au lancer : rien n'est perdu, l'aide reste activée", () => {
+  let s = tirer(ouvrirTableau(neuve(), moteur, contenu, "c0.1.6"), 160);
+  s = tirer(ouvrirSansFin(s, moteur, "avalanche", 7, true), 120, "avalanche");
+  s = { ...s, reglages: { sons: false, vibrations: false, effets: false, aide: true } };
+  const relire = (reglages: object): Sauvegarde =>
+    lireSauvegarde({ lire: () => JSON.stringify({ ...s, reglages }), ecrire: () => assert.fail("rien à mettre de côté") }, contenu);
+  assert.deepEqual(relire({ sons: false, vibrations: false, effets: false }), s);
+  assert.equal(relire({ ...s.reglages, aide: false }).reglages.aide, false, "le choix du joueur est relu");
+  assert.equal(relire({ ...s.reglages, aide: "non" }).reglages.aide, true, "valeur abîmée : comme au départ");
+});
+
 test("avalanche : record, nombre de parties et partie suspendue, sans toucher à l'infini", () => {
   let s = ouvrirSansFin(neuve(), moteur, "avalanche", 11, false);
   assert.equal(s.parties.avalanche!.etat.billes, 10);

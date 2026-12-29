@@ -131,7 +131,7 @@ export interface ApiContenu {
    */
   choisirDefi(date: string, connues: readonly Nouveaute[], utilises: readonly IdTableau[]):
     { readonly tableau: IdTableau; readonly reserveEpuisee: boolean };
-  /** Rejoue toutes les solutions et compare les empreintes (CA-03 et CA-08, aussi sur le téléphone). */
+  /** Rejoue toutes les solutions et compare les empreintes (CA-03 et CA-08) : pour les tests et les mesures. */
   verifier(): { readonly total: number; readonly echecs: readonly IdTableau[] };
 }
 
@@ -364,7 +364,13 @@ export interface Sauvegarde {
   readonly version: 1;
   /** Signature du contenu en vigueur à la dernière écriture. */
   readonly contenu: string;
-  readonly reglages: { readonly sons: boolean; readonly vibrations: boolean; readonly effets: boolean };
+  readonly reglages: {
+    readonly sons: boolean;
+    readonly vibrations: boolean;
+    readonly effets: boolean;
+    /** Trajectoire affichée pendant la visée. Absent des sauvegardes d'avant la version 1.4 : lu comme activé. */
+    readonly aide: boolean;
+  };
   /** Tableaux de campagne commencés. Mondes et crans ouverts s'en déduisent. */
   readonly resultats: Readonly<Partial<Record<IdTableau, ResultatTableau>>>;
   /** Tableaux de campagne dans l'ordre de leur premier lâcher (statistique sur les 20 derniers). */
